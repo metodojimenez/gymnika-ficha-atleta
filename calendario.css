@@ -1659,3 +1659,43 @@ body:has(.instalar) .chat-fab{ display:none; }
 .sil-fila > button[data-z]{ flex:1 1 auto; min-width:0; }
 .sil-lista li .sil-quitar{ width:auto; flex:none; padding:7px 10px; font-size:13px; font-weight:700; color:var(--danger); border-color:#F1C7C2; background:#FFF7F6; white-space:nowrap; }
 .mir-acc .mir-msg:not(:empty){ background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:6px 10px; font-size:13.5px; line-height:1.3; box-shadow:var(--shadow); }
+
+/* ---------- Pico del dolor y gráfica del dolor (dic 2026) ---------- */
+.btn-pico{margin-top:8px;padding:5px 12px;border:1px dashed var(--line-strong);border-radius:999px;background:transparent;color:var(--accent-2);font:inherit;font-size:.82rem;font-weight:600;cursor:pointer}
+.btn-pico:hover,.btn-pico[aria-expanded="true"]{background:var(--accent-soft);border-style:solid}
+.btn-pico.con-datos{border-style:solid;border-color:var(--accent);background:var(--accent-tint)}
+.pico-panel{margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.pico-ayuda{margin:0 0 8px;font-size:.8rem;color:var(--ink-soft)}
+.pico-dias{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.pico-dia{display:flex;flex-direction:column;align-items:center;gap:4px;margin:0;font-size:.7rem;color:var(--ink-soft);text-transform:capitalize;text-align:center}
+.pico-dia span{white-space:nowrap}
+.pico-dia select{width:100%;min-width:0;padding:6px 2px;border-radius:8px;text-align:center;text-align-last:center;font-weight:700;font-size:.9rem}
+.pico-dia.hoy strong{display:grid;place-items:center;width:100%;min-height:34px;border-radius:8px;border:1px solid var(--line-strong);font-size:.95rem}
+.pico-dia.hoy span{font-weight:700;color:var(--ink)}
+@media (max-width:520px){.pico-dias{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:8px}}
+.gd{margin:0}
+.gd-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+.gd-svg{display:block;width:100%;max-width:900px;height:auto}
+.gd-grid{stroke:var(--line);stroke-width:1}
+.gd-eje{font-size:10px;fill:var(--ink-faint);text-transform:capitalize}
+.gd-curva{fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.gd-pt{stroke-width:2.5}
+.gd-pt.sesion{fill:var(--ink)}
+.gd-pt.libre{fill:#fff}
+.gd-zonas{list-style:none;display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0 0;padding:0;font-size:.82rem}
+.gd-zonas li{display:flex;align-items:center;gap:6px}
+.gd-zonas i{width:14px;height:4px;border-radius:2px;display:inline-block}
+.gd-maldita{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#B3261E}
+.gd-leyenda{display:flex;flex-wrap:wrap;gap:4px 16px;margin:6px 0 0;font-size:.76rem;color:var(--ink-soft)}
+.gd-leyenda span{display:inline-flex;align-items:center;gap:6px}
+.gd-pt-ley{width:11px;height:11px;border-radius:50%;border:2.5px solid var(--ink-faint);display:inline-block}
+.gd-pt-ley.sesion{background:var(--ink)}
+.gd-pt-ley.libre{background:#fff}
+.gd-vacio{margin:4px 0;font-size:.85rem}
+.bit-grafica{margin:0 0 18px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.bit-grafica-tit{margin:0 0 8px;font-size:1rem}
+.mir-dolor{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.mir-dolor-tit{margin:0 0 6px;font-weight:700;font-size:.9rem}
+.su-prog-resp{margin:14px 0 0;padding:12px 14px;border:1px solid var(--line-strong);border-radius:12px;display:grid;gap:8px}
+.su-prog-resp legend{font-weight:700;padding:0 6px}
+.su-prog-resp label{display:flex;align-items:center;gap:8px;margin:0;font-weight:500}

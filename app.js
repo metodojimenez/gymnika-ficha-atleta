@@ -414,13 +414,21 @@ async function doSignup(){
     fichaPayload.nombre = nombre;
     fichaPayload.acepto_terminos_at = new Date().toISOString();
     /* La cuenta se crea ya confirmada (sin correo de confirmación) y la app entra sola */
+    /* Respaldo: si el servidor todavía exige el programa, se le pide aquí mismo y la cuenta se crea igual */
+    const progResp = document.querySelector('input[name="su_prog_resp"]:checked');
     const { error: regErr } = await sb.functions.invoke("registro", { body: {
       email, password: pass, nombre, acepto_terminos: true,
-      telefono: fichaPayload.telefono, fecha_nacimiento: fichaPayload.fecha_nacimiento, lesiones: fichaPayload.lesiones
+      telefono: fichaPayload.telefono, fecha_nacimiento: fichaPayload.fecha_nacimiento, lesiones: fichaPayload.lesiones,
+      ...(progResp ? { categoria: progResp.value } : {})
     } });
     if(regErr){
-      let texto = "No pudimos crear tu cuenta. Revisa tu internet e inténtalo de nuevo.";
-      try { const det = regErr.context && await regErr.context.json(); if(det && det.error) texto = det.error; } catch { /* sin detalle */ }
+      let texto = "No pudimos crear tu cuenta. Revisa tu internet e inténtalo de nuevo.", detalle = false;
+      try { const det = regErr.context && await regErr.context.json(); if(det && det.error){ texto = det.error; detalle = true; } } catch { /* sin detalle */ }
+      if(detalle && !progResp && !/ya existe/i.test(texto) && !document.getElementById("suProgResp")){
+        msg.insertAdjacentHTML("beforebegin", `<fieldset id="suProgResp" class="su-prog-resp"><legend>¿A qué vienes a Gymnika?</legend>
+          ${["terapia", "fortalecimiento", "transicion"].map(c => `<label><input type="radio" name="su_prog_resp" value="${c}"> ${esc(CATEGORIAS[c].nombre)}</label>`).join("")}</fieldset>`);
+        texto = "Elige tu programa y vuelve a tocar «Crear cuenta».";
+      }
       showMsg(msg, "error", texto);
       return;
     }

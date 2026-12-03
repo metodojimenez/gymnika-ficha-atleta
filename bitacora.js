@@ -40,7 +40,7 @@ const malditasDe = (atleta)=> String((state.maldita || {})[atleta] || "").split(
 const mismaZona = (a, b)=> !!a && !!b && (a === b || (silIdDeNombre(a) && silIdDeNombre(a) === silIdDeNombre(b)));
 /* Las zonas malditas siempre salen sugeridas en «Dolor al llegar»: hay que reportarlas aunque sea con 0 */
 function zonasConMalditas(zonas, malditas){
-  const base = (zonas || []).filter(z => z && (z.zona || hayValor(z.inicio) || hayValor(z.salida) || z.nota || z.nota_salida));
+  const base = (zonas || []).filter(z => z && (z.zona || hayValor(z.inicio) || hayValor(z.salida) || z.nota || z.nota_salida || Object.keys(picosLimpios(z.picos)).length));
   const faltan = (malditas || []).filter(m => !base.some(z => mismaZona(z.zona, m))).map(m => ({ zona: m }));
   const orden = [...base.filter(z => (malditas || []).some(m => mismaZona(z.zona, m))), ...faltan, ...base.filter(z => !(malditas || []).some(m => mismaZona(z.zona, m)))];
   return orden.length ? orden : [{}];
@@ -65,9 +65,42 @@ function burbujasFila(name, valor, etiqueta){
     <label class="burbuja b-${nivelDolor(n)}" title="${rangoDolor(n)}"><input type="radio" name="${name}" value="${n}"${hayValor(valor) && Number(valor) === n ? " checked" : ""}><span>${n}</span></label>`).join("")}</div>
     <p class="rango-elegido" data-rango-de="${name}" aria-live="polite">${hayValor(valor) ? `<strong class="num">${Number(valor)}</strong> · ${rangoDolor(valor)}` : ""}</p>`;
 }
+/* Pico del dolor: el dolor más alto de cada uno de los 7 días anteriores a la sesión.
+   Se guarda en zonas[].picos como { "días antes de la sesión": número }, p. ej. { "1": 6, "3": 4 } */
+const picosLimpios = (p)=>{
+  const o = {};
+  if(p && typeof p === "object") for(let d = 1; d <= 7; d++){ const v = p[d]; if(hayValor(v) && Number(v) >= 0 && Number(v) <= 10) o[d] = Number(v); }
+  return o;
+};
+const picoEtiqueta = (p)=>{ const n = Object.keys(picosLimpios(p)).length; return n ? `Pico del dolor · ${n === 1 ? "1 día" : n + " días"}` : "Pico del dolor"; };
+const picosDeFila = (row)=>{ try { return picosLimpios(JSON.parse(row.dataset.picos || "{}")); } catch { return {}; } };
+/* Día de la sesión que se está llenando (hoy, salvo que se suba una sesión de otro día) */
+function diaDeCampos(campos){
+  const card = campos.closest(".mir-card");
+  if(card){ const p = miradorUI.pend.find(x => x.reserva_id === card.dataset.reserva); return (p && p.diaSesion) || todayStr(); }
+  const dlg = campos.closest("dialog");
+  const inp = dlg && dlg.querySelector("#nbDia");
+  return (inp && inp.value) || (dlg && dlg.dataset.dia) || todayStr();
+}
+function pintarPico(row){
+  const panel = row.querySelector("[data-pico-panel]"), btn = row.querySelector("[data-pico]");
+  if(!panel || !btn) return;
+  const picos = picosDeFila(row);
+  btn.textContent = picoEtiqueta(picos);
+  btn.classList.toggle("con-datos", Object.keys(picos).length > 0);
+  if(panel.hidden) return;
+  const campos = row.closest(".bit-campos"), dia = diaDeCampos(campos);
+  const llego = campos.querySelector(`input[name="${campos.dataset.pre}zi${row.dataset.z}"]:checked`);
+  const corto = (off)=> parseFecha(fechaISO(sumarDias(parseFecha(dia), -off))).toLocaleDateString("es-PE", { weekday: "short", day: "numeric" }).replace(".", "");
+  panel.innerHTML = `<p class="pico-ayuda">El dolor más alto de cada día antes de esta sesión. Deja en «–» los días que no recuerde.</p>
+    <div class="pico-dias">${[7, 6, 5, 4, 3, 2, 1].map(off => `<label class="pico-dia"><span>${esc(corto(off))}</span>
+      <select data-pico-dia="${off}" class="${hayValor(picos[off]) ? "b-" + nivelDolor(picos[off]) : ""}" aria-label="Pico del dolor el ${esc(corto(off))}"><option value="">–</option>${[0,1,2,3,4,5,6,7,8,9,10].map(n => `<option${picos[off] === n ? " selected" : ""}>${n}</option>`).join("")}</select></label>`).join("")}
+      <div class="pico-dia hoy"><span>${dia === todayStr() ? "Hoy" : esc(corto(0))} · llegó</span><strong class="num${llego ? " b-" + nivelDolor(llego.value) : ""}">${llego ? llego.value : "–"}</strong></div></div>`;
+}
 function zonaLlegadaHTML(pre, k, z = {}, maldita = false){
   const otra = z.zona && !ZONAS_DOLOR.includes(z.zona);
-  return `<div class="zona-row${maldita ? " es-maldita" : ""}" data-z="${k}"${maldita ? " data-maldita" : ""}>
+  const picos = picosLimpios(z.picos);
+  return `<div class="zona-row${maldita ? " es-maldita" : ""}" data-z="${k}"${maldita ? " data-maldita" : ""}${Object.keys(picos).length ? ` data-picos="${esc(JSON.stringify(picos))}"` : ""}>
     ${maldita ? `<p class="zona-maldita-tag">Zona maldita · márcala siempre, aunque sea 0</p>` : ""}
     <div class="zona-top">
       <label class="sr-only" for="${pre}zsel${k}">Zona de dolor</label>
@@ -82,6 +115,8 @@ function zonaLlegadaHTML(pre, k, z = {}, maldita = false){
     ${burbujasFila(`${pre}zi${k}`, z.inicio, "Dolor al llegar")}
     <label class="sr-only" for="${pre}znota${k}">Comentario del dolor</label>
     <textarea class="zona-nota" id="${pre}znota${k}" data-zona-nota rows="1" maxlength="300" placeholder="Comentario del dolor (opcional)">${esc(z.nota || "")}</textarea>
+    <button type="button" class="btn-pico" data-pico aria-expanded="false">${picoEtiqueta(z.picos)}</button>
+    <div class="pico-panel" data-pico-panel hidden></div>
   </div>`;
 }
 function zonaSalidaHTML(pre, k, z = {}){
@@ -150,6 +185,12 @@ function enlazarCampos(box){
       campos.querySelector(`[data-lista="llegada"] .zona-row[data-z="${k}"] select`).focus();
       return;
     }
+    const pico = e.target.closest("[data-pico]");
+    if(pico){
+      const row = pico.closest(".zona-row"), panel = row.querySelector("[data-pico-panel]");
+      panel.hidden = !panel.hidden; pico.setAttribute("aria-expanded", String(!panel.hidden));
+      pintarPico(row); return;
+    }
     const cuerpoBtn = e.target.closest("[data-zona-cuerpo]");
     if(cuerpoBtn){ abrirSiluetaCampos(cuerpoBtn.closest(".bit-campos")); return; }
     const quitar = e.target.closest("[data-zona-quitar]");
@@ -159,6 +200,16 @@ function enlazarCampos(box){
     }
   });
   box.addEventListener("change", (e)=>{
+    const dia = e.target.closest("[data-pico-dia]");
+    if(dia){
+      const row = dia.closest(".zona-row"), picos = picosDeFila(row);
+      if(dia.value === "") delete picos[dia.dataset.picoDia]; else picos[dia.dataset.picoDia] = Number(dia.value);
+      if(Object.keys(picos).length) row.dataset.picos = JSON.stringify(picos); else delete row.dataset.picos;
+      dia.className = dia.value === "" ? "" : "b-" + nivelDolor(dia.value);
+      const btn = row.querySelector("[data-pico]"); btn.textContent = picoEtiqueta(picos); btn.classList.toggle("con-datos", Object.keys(picos).length > 0);
+      return;
+    }
+    if(e.target.closest(".burbujas") || e.target.id === "nbDia") box.querySelectorAll(".zona-row [data-pico-panel]:not([hidden])").forEach(p => pintarPico(p.closest(".zona-row")));
     const sel = e.target.closest("[data-zona-sel]");
     if(!sel) return;
     const row = sel.closest(".zona-row"), otra = row.querySelector("[data-zona-otra]");
@@ -344,7 +395,9 @@ function leerCampos(box, pre){
     if(nota) z.nota = nota;
     const notaSal = (box.querySelector(`[data-lista="salida"] .zona-row[data-z="${k}"] [data-zona-nota-salida]`)?.value || "").trim();
     if(notaSal) z.nota_salida = notaSal;
-    if(z.zona || hayValor(z.inicio) || hayValor(z.salida) || nota || notaSal) zonas.push(z);
+    const picos = picosDeFila(row), hayPicos = Object.keys(picos).length > 0;
+    if(hayPicos) z.picos = picos;
+    if(z.zona || hayValor(z.inicio) || hayValor(z.salida) || nota || notaSal || hayPicos) zonas.push(z);
   });
   d.zonas = zonas.length ? zonas : null;
   const max = (c)=> zonas.reduce((m, z) => hayValor(z[c]) && (m === null || z[c] > m) ? z[c] : m, null);
@@ -368,6 +421,106 @@ function dolorZonasHTML(b){
     ${hayValor(z.inicio) && hayValor(z.salida) ? `<span aria-hidden="true">→</span>` : ""}
     ${hayValor(z.salida) ? `<span class="dolor-pill b-${nivelDolor(z.salida)}" title="${rangoDolor(z.salida)}">Se fue <strong>${z.salida}</strong> · ${rangoDolor(z.salida).toLowerCase()}</span>` : ""}
     ${z.nota ? `<span class="dz-nota">Al llegar: «${esc(z.nota)}»</span>` : ""}${z.nota_salida ? `<span class="dz-nota">Al irse: «${esc(z.nota_salida)}»</span>` : ""}</div>`).join("")}</div>`;
+}
+
+/* ---------- Gráfica del dolor ----------
+   Una curva por zona (las zonas malditas siempre están), en orden cronológico.
+   Cada punto es el dolor con el que LLEGÓ a una sesión (punto oscuro) o el pico de un día sin sesión (punto claro). */
+const COLORES_DOLOR = ["#0E7C86", "#D9482B", "#7B4FD6", "#C98A00", "#2E7D4F", "#C2377E", "#3F6FD8", "#8A5A2B"];
+const claveZona = (n)=> n ? (silIdDeNombre(n) || "o:" + normalizar(n)) : "general";
+function seriesDolor(entradas, malditas){
+  const mapa = new Map();
+  const serie = (nombre, maldita)=>{
+    const k = claveZona(nombre);
+    if(!mapa.has(k)) mapa.set(k, { nombre: nombre || "Zona general", maldita: false, pts: new Map() });
+    if(maldita) mapa.get(k).maldita = true;
+    return mapa.get(k);
+  };
+  (malditas || []).forEach(m => serie(m, true));
+  (entradas || []).forEach(b => {
+    if(!b || !b.fecha) return;
+    zonasDe(b).forEach(z => {
+      const picos = picosLimpios(z.picos);
+      if(!hayValor(z.inicio) && !Object.keys(picos).length) return;
+      const s = serie(z.zona, false);
+      if(hayValor(z.inicio)) s.pts.set(b.fecha, { v: Number(z.inicio), sesion: true });
+      Object.entries(picos).forEach(([off, v]) => {
+        const dia = fechaISO(sumarDias(parseFecha(b.fecha), -Number(off)));
+        if(!(s.pts.get(dia) || {}).sesion) s.pts.set(dia, { v, sesion: false });
+      });
+    });
+  });
+  return [...mapa.values()].map((s, i) => ({ nombre: s.nombre, maldita: s.maldita, color: COLORES_DOLOR[i % COLORES_DOLOR.length],
+    pts: [...s.pts].map(([dia, p]) => ({ dia, ...p })).sort((a, b) => a.dia.localeCompare(b.dia)) }));
+}
+/* Curva suave que pasa por todos los puntos sin pasarse de 0 ni de 10 (interpolación monótona) */
+function curvaSuave(p){
+  const n = p.length;
+  if(n < 2) return "";
+  const dx = [], m = [], t = [];
+  for(let i = 0; i < n - 1; i++){ dx[i] = p[i + 1][0] - p[i][0]; m[i] = (p[i + 1][1] - p[i][1]) / dx[i]; }
+  t[0] = m[0]; t[n - 1] = m[n - 2];
+  for(let i = 1; i < n - 1; i++) t[i] = m[i - 1] * m[i] <= 0 ? 0 : 3 * (dx[i - 1] + dx[i]) / ((2 * dx[i] + dx[i - 1]) / m[i - 1] + (dx[i] + 2 * dx[i - 1]) / m[i]);
+  const f = (x)=> Math.round(x * 10) / 10;
+  let d = `M${f(p[0][0])},${f(p[0][1])}`;
+  for(let i = 0; i < n - 1; i++) d += `C${f(p[i][0] + dx[i] / 3)},${f(p[i][1] + t[i] * dx[i] / 3)} ${f(p[i + 1][0] - dx[i] / 3)},${f(p[i + 1][1] - t[i + 1] * dx[i] / 3)} ${f(p[i + 1][0])},${f(p[i + 1][1])}`;
+  return d;
+}
+const diasGD = (a, b)=> Math.round((parseFecha(b) - parseFecha(a)) / 86400000);
+function graficaDolorHTML(series, desde, hasta, opt = {}){
+  const dias = Math.max(1, diasGD(desde, hasta));
+  const H = opt.alto || 200, L = 26, R = 12, T = 10, B = 24;
+  const W = Math.round(Math.max(340, Math.min(dias * 16, 2600)));
+  const x = (dia)=> L + (W - L - R) * diasGD(desde, dia) / dias, y = (v)=> T + (H - T - B) * (1 - v / 10);
+  const visibles = series.map(s => ({ ...s, pts: s.pts.filter(p => p.dia >= desde && p.dia <= hasta) }));
+  const hayPuntos = visibles.some(s => s.pts.length);
+  const paso = Math.max(1, Math.ceil(dias / Math.max(4, Math.floor((W - L - R) / 52))));
+  const marcas = []; for(let i = dias; i >= 0; i -= paso) marcas.push(fechaISO(sumarDias(parseFecha(hasta), -(dias - i))));
+  const etq = (dia)=> parseFecha(dia).toLocaleDateString("es-PE", dias <= 8 ? { weekday: "short", day: "numeric" } : { day: "numeric", month: "short" }).replace(/\./g, "");
+  const tip = (s, p)=> `${s.nombre} · ${fmtFecha(p.dia)} · ${p.v} (${rangoDolor(p.v).toLowerCase()}) · ${p.sesion ? "llegó a la sesión" : "pico del día, sin sesión"}`;
+  const svg = `<svg class="gd-svg" viewBox="0 0 ${W} ${H}" style="min-width:${dias <= 10 ? 0 : W}px" role="img" aria-label="${esc(opt.titulo || "Gráfica del dolor")}">
+    ${[0, 2, 4, 6, 8, 10].map(v => `<line class="gd-grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="gd-eje" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
+    ${marcas.map(d => `<text class="gd-eje" x="${x(d)}" y="${H - 6}" text-anchor="middle">${esc(etq(d))}</text>`).join("")}
+    ${visibles.map(s => `<path class="gd-curva" d="${curvaSuave(s.pts.map(p => [x(p.dia), y(p.v)]))}" stroke="${s.color}"/>`).join("")}
+    ${visibles.map(s => s.pts.map(p => `<circle class="gd-pt ${p.sesion ? "sesion" : "libre"}" cx="${Math.round(x(p.dia) * 10) / 10}" cy="${Math.round(y(p.v) * 10) / 10}" r="${p.sesion ? 5 : 4.5}" stroke="${s.color}"><title>${esc(tip(s, p))}</title></circle>`).join("")).join("")}
+  </svg>`;
+  const ult = (s)=> s.pts.length ? s.pts[s.pts.length - 1].v : null;
+  return `<div class="gd">
+    ${hayPuntos ? `<div class="gd-scroll">${svg}</div>` : `<p class="gd-vacio muted">${esc(opt.vacio || "Todavía no hay dolores marcados.")}</p>`}
+    <ul class="gd-zonas">${visibles.map(s => `<li><i style="background:${s.color}"></i>${esc(s.nombre)}${s.maldita ? ` <span class="gd-maldita">zona maldita</span>` : ""}${ult(s) !== null ? ` <b class="num">${ult(s)}</b>` : ` <span class="muted">sin datos</span>`}</li>`).join("")}</ul>
+    ${hayPuntos ? `<p class="gd-leyenda"><span><i class="gd-pt-ley sesion"></i> Día de sesión: dolor con el que llegó</span><span><i class="gd-pt-ley libre"></i> Día sin sesión: pico del dolor</span></p>` : ""}
+  </div>`;
+}
+/* Vista rápida del Mirador: la última semana, con lo ya guardado y lo que se está marcando en la tarjeta */
+function vistaDolorHTML(atletaId, dia, actual){
+  const entradas = (miradorUI.hist[atletaId] || []).slice();
+  if(actual && actual.zonas) entradas.push({ fecha: dia, zonas: actual.zonas });
+  const desde = fechaISO(sumarDias(parseFecha(dia), -7));
+  return `<p class="mir-dolor-tit">Vista rápida del dolor <span class="muted">· última semana</span></p>
+    ${graficaDolorHTML(seriesDolor(entradas, malditasDe(atletaId)), desde, dia, { alto: 160, titulo: "Dolor de la última semana", vacio: "Sin dolores marcados en la última semana. Usa «Pico del dolor» para anotar los días entre sesiones." })}`;
+}
+let vistaDolorT = null;
+function refrescarVistaDolor(card){
+  const box = card && card.querySelector("[data-vista-dolor]");
+  if(!box) return;
+  const p = miradorUI.pend.find(x => x.reserva_id === card.dataset.reserva);
+  box.innerHTML = vistaDolorHTML(card.dataset.atleta, (p && p.diaSesion) || todayStr(), leerCampos(card, card.dataset.pre));
+}
+["change", "input"].forEach(ev => document.addEventListener(ev, (e)=>{
+  const card = e.target.closest && e.target.closest(".mir-card");
+  if(!card || !e.target.closest(".bit-zonas")) return;
+  clearTimeout(vistaDolorT); vistaDolorT = setTimeout(()=> refrescarVistaDolor(card), 250);
+}));
+/* Si la base todavía no acepta los datos nuevos de cada zona (pico del dolor, comentario al irse), se guarda sin ellos y se avisa */
+async function guardarBitacoraSegura(hacer, datos){
+  let r = await hacer(datos);
+  const extras = (datos.zonas || []).some(z => z.picos || z.nota_salida);
+  if(r.error && extras){
+    const sin = { ...datos, zonas: datos.zonas.map(z => { const c = { ...z }; delete c.picos; delete c.nota_salida; return c; }) };
+    const r2 = await hacer(sin);
+    if(!r2.error){ r = r2; openDialog("Guardado sin el pico del dolor", `<p>La bitácora se guardó, pero la base todavía no aceptó el pico del dolor ni el comentario al irse. Avísale a Lorenzo.</p>`); }
+  }
+  return r;
 }
 
 /* ---------- Turno ---------- */
@@ -396,8 +549,9 @@ async function iniciarTurnoSinQR(btn){
       }
     } else if(faltaFn(r.error)){
       const q = await sb.from("checkin_qr").select("codigo").eq("id", 1).single();
-      r = q.error || !q.data ? { data: null, error: { message: "Todavía no se puede iniciar el turno sin el QR desde tu cuenta. Pídele a un master que lo inicie desde Equipo." } }
-        : await sb.rpc("iniciar_turno", { p_codigo: q.data.codigo });
+      /* Si su cuenta no puede leer el código, se abre el escáner como antes (el turno se inicia igual) */
+      if(q.error || !q.data){ abrirEscanerQR(); return; }
+      r = await sb.rpc("iniciar_turno", { p_codigo: q.data.codigo });
     }
     turnoIniciado(r.data, r.error);
   };
@@ -507,7 +661,7 @@ async function actualizarMirador(){
     else if(nuevos.length) abrirMirador(nuevos[0].reserva_id);
   } finally { miradorUI.cargando = false; }
 }
-/* Referencia en cada tarjeta: primero sus descubrimientos clave, luego lo pendiente de la sesión anterior
+/* Referencia en cada tarjeta: primero lo pendiente de la sesión anterior, justo después sus descubrimientos clave
    y todo su historial (todas las sesiones registradas, de la más reciente a la más antigua) */
 async function cargarReferencias(ids){
   const faltan = [...new Set(ids)].filter(id => !(id in miradorUI.hist));
@@ -544,9 +698,9 @@ function referenciasHTML(lista, comentarios){
   const dolor = (b)=> zonasDe(b).filter(z => hayValor(z.inicio) || hayValor(z.salida)).map(z =>
     `<span class="mir-ult-dolor b-${nivelDolor(hayValor(z.inicio) ? z.inicio : z.salida)}">${esc(z.zona || "Dolor")} ${hayValor(z.inicio) ? z.inicio : "–"} → ${hayValor(z.salida) ? z.salida : "–"}${z.nota ? ` · «${esc(z.nota)}»` : ""}${z.nota_salida ? ` · al irse: «${esc(z.nota_salida)}»` : ""}</span>`).join("");
   const linea = (t, v)=> v ? `<p><strong>${esc(t)}:</strong> ${esc(v)}</p>` : "";
-  return `${desc}<div class="mir-pend${ant.pendiente ? "" : " vacio"}">
+  return `<div class="mir-pend${ant.pendiente ? "" : " vacio"}">
       <p class="mir-pend-tit">Pendiente de la sesión anterior <span class="muted">(${quien(ant)})</span></p>
-      <p class="mir-pend-txt">${ant.pendiente ? esc(ant.pendiente) : "No se dejó nada pendiente."}</p></div>
+      <p class="mir-pend-txt">${ant.pendiente ? esc(ant.pendiente) : "No se dejó nada pendiente."}</p></div>${desc}
     <details class="mir-ult"><summary>Historial: ${lista.length === 1 ? "1 sesión" : lista.length + " sesiones"}</summary>
       <ol>${lista.map(b => `<li><p class="mir-ult-meta"><strong>${quien(b)}</strong>${dolor(b)}</p>
         ${camposEntrada(b).map(([t, v]) => linea(t.replace(/[¿?]/g, ""), v)).join("")}</li>`).join("")}</ol></details>`;
@@ -563,6 +717,7 @@ function tarjetaMiradorHTML(p){
     ${malditaChipHTML(p.atleta_id)}<p class="mir-vivo" hidden></p>
     ${tieneLesion(p.lesiones) ? `<p class="mir-lesion"><strong>Lesión:</strong> ${esc(p.lesiones)}</p>` : ""}
     ${referenciasHTML(miradorUI.hist[p.atleta_id], (miradorUI.desc || {})[p.atleta_id])}
+    <div class="mir-dolor" data-vista-dolor>${vistaDolorHTML(p.atleta_id, p.diaSesion || todayStr(), miradorUI.borradores[p.reserva_id])}</div>
     ${camposBitacoraHTML(pre, miradorUI.borradores[p.reserva_id] || {}, p.atleta_id)}
     <div class="mir-acc">${p.sinReserva ? `<button type="button" class="btn-link" data-mir-quitar>Quitar del Mirador</button>` : ""}<span class="mir-msg" aria-live="polite"></span><button type="button" class="btn-primary" data-guardar-mir>Guardar</button></div>
   </article>`;
@@ -717,7 +872,7 @@ async function guardarTarjeta(dlg, card, btn){
     return;
   }
   await withBusy(btn, "Guardando…", async ()=>{
-    const { data: nueva, error } = await sb.from("bitacora").insert({ atleta_id: p.atleta_id, reserva_id: p.sinReserva ? null : reserva, ...(p.sinReserva && p.diaSesion ? { fecha: p.diaSesion } : {}), ...leerCampos(card, card.dataset.pre) }).select("id").single();
+    const { data: nueva, error } = await guardarBitacoraSegura((d)=> sb.from("bitacora").insert({ atleta_id: p.atleta_id, reserva_id: p.sinReserva ? null : reserva, ...(p.sinReserva && p.diaSesion ? { fecha: p.diaSesion } : {}), ...d }).select("id").single(), leerCampos(card, card.dataset.pre));
     if(error && !/23505|duplicate|unique/i.test((error.code || "") + " " + (error.message || ""))){ msg.textContent = errorES(error); return; }
     if(error) msg.textContent = "Otro coach ya guardó la bitácora de esta sesión.";
     let fallas = 0;
@@ -813,6 +968,7 @@ async function renderBitacoraAtleta(main, id){
       <button type="button" role="tab" data-bit-tab="externos" aria-selected="false">Fuera de Gymnika</button>
     </div>
     <section class="panel span-12" data-bit-panel="sesiones" aria-labelledby="bitHist"><div class="panel-head"><h2 id="bitHist">Historial de sesiones</h2><span class="muted" id="bitCuenta"></span></div>
+      <div id="bitGrafica" class="bit-grafica" hidden></div>
       <div id="bitLista"><div class="skel skel-block"></div></div></section>
     <section class="panel span-12" data-bit-panel="consejos" hidden aria-labelledby="bitCons"><div class="panel-head"><h2 id="bitCons">Consejos al atleta</h2><span class="muted">El atleta ve el último en su inicio</span></div>
       <div id="bitConsejos"><div class="skel skel-block"></div></div></section>
@@ -888,6 +1044,20 @@ async function pintarNotasHistorial(a, tipo){
     showMsg(document.getElementById("notaMsg_" + tipo), "ok", "Guardado.");
   });
 }
+/* Comportamiento del dolor en la bitácora de cada persona: todo su historial, en orden cronológico */
+function pintarGraficaDolor(id, lista){
+  const box = document.getElementById("bitGrafica");
+  if(!box) return;
+  const series = seriesDolor(lista, malditasDe(id));
+  if(!series.length){ box.hidden = true; box.innerHTML = ""; return; }
+  const dias = series.flatMap(s => s.pts.map(p => p.dia)).sort();
+  const hasta = dias.length && dias[dias.length - 1] > todayStr() ? dias[dias.length - 1] : todayStr();
+  const desde = dias.length ? dias[0] : fechaISO(sumarDias(parseFecha(hasta), -7));
+  box.hidden = false;
+  box.innerHTML = `<h3 class="bit-grafica-tit">Comportamiento del dolor</h3>
+    ${graficaDolorHTML(series, diasGD(desde, hasta) < 7 ? fechaISO(sumarDias(parseFecha(hasta), -7)) : desde, hasta, { titulo: "Comportamiento del dolor por zona en el tiempo", vacio: "Todavía no hay dolores marcados. Aparecerán aquí con cada sesión y con el «Pico del dolor»." })}`;
+  const sc = box.querySelector(".gd-scroll"); if(sc) sc.scrollLeft = sc.scrollWidth;
+}
 const fechaLima = (iso)=> new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Lima" });
 async function pintarHistorial(id){
   const box = document.getElementById("bitLista");
@@ -900,6 +1070,7 @@ async function pintarHistorial(id){
   if(!document.getElementById("bitLista") || routeBitacoraId() !== id) return;
   lista.forEach(b => { b._fotos = fotos.filter(f => f.bitacora_id === b.id); });
   document.getElementById("bitCuenta").textContent = lista.length ? plural(lista.length, "entrada", "entradas") : "";
+  pintarGraficaDolor(id, lista);
   if(!lista.length){ box.innerHTML = emptyHTML("Todavía no hay entradas. Se llena desde el Mirador cuando llega, o con «Nueva entrada»."); return; }
   const puede = (b)=> b.autor_id === state.profile.id || esMaster();
   /* Permiso especial (lo da un master): editar la bitácora que escribió otro coach */
@@ -968,6 +1139,7 @@ function abrirEntradaBitacora(a, previa){
     <button type="button" class="btn-primary" id="btnGuardarBit">Guardar</button>`);
   dlg.el.classList.add("bit-dialog");
   dlg.el.dataset.atleta = a ? a.id : (previa && previa.atleta_id) || "";
+  if(previa) dlg.el.dataset.dia = previa.fecha;
   enlazarCampos(dlg.el);
   const btn = dlg.el.querySelector("#btnGuardarBit");
   const inpDia = dlg.el.querySelector("#nbDia");
@@ -993,9 +1165,9 @@ function abrirEntradaBitacora(a, previa){
       const libre = ids.find(x => !(hechas || []).some(h => h.reserva_id === x));
       if(libre) extra.reserva_id = libre;
     }
-    const { data: fila, error } = previa
-      ? await sb.from("bitacora").update(datos).eq("id", previa.id).select("id").single()
-      : await sb.from("bitacora").insert({ atleta_id: a.id, ...extra, ...datos }).select("id").single();
+    const { data: fila, error } = await guardarBitacoraSegura((d)=> previa
+      ? sb.from("bitacora").update(d).eq("id", previa.id).select("id").single()
+      : sb.from("bitacora").insert({ atleta_id: a.id, ...extra, ...d }).select("id").single(), datos);
     if(error){ showError(msg, error); return; }
     const { nuevas, borrar } = fotosDe(dlg.el);
     if(borrar.length) await borrarFotos((previa._fotos || []).filter(f => borrar.includes(f.id)));
@@ -1282,6 +1454,7 @@ function recibirBorrador(fila, inicial){
   /* En vivo, campo por campo: lo que estás escribiendo no se toca; todo lo demás se actualiza al instante */
   const activo = card.contains(document.activeElement) ? document.activeElement : null;
   const diferidas = aplicarBorrador(card, fila.datos || {}, activo);
+  refrescarVistaDolor(card);
   if(diferidas){ miradorUI.pendienteVivo = miradorUI.pendienteVivo || {}; miradorUI.pendienteVivo[fila.clave] = fila; }
   if(!inicial) avisoVivo(card, `✎ ${quien} está editando esta tarjeta`);
 }
@@ -1319,6 +1492,11 @@ function aplicarBorrador(card, d, activo){
     if(sel !== activo){ sel.value = z.zona ? (conocida ? z.zona : "__otra") : ""; }
     if(otra !== activo){ otra.value = z.zona && !conocida ? z.zona : ""; otra.hidden = conocida; }
     if(nota && nota !== activo) nota.value = z.nota || "";
+    if(!(activo && activo.closest && activo.closest("[data-pico-panel]") && row.contains(activo))){
+      const pc = picosLimpios(z.picos);
+      if(Object.keys(pc).length) row.dataset.picos = JSON.stringify(pc); else delete row.dataset.picos;
+      pintarPico(row);
+    }
     const ns = sal.querySelector(`.zona-row[data-z="${k}"] [data-zona-nota-salida]`); if(ns && ns !== activo) ns.value = z.nota_salida || "";
     const marcar = (nombre, v)=>{ const rs = campos.querySelectorAll(`input[name="${pre}${nombre}${k}"]`); if(![...rs].includes(activo)) rs.forEach(r => { r.checked = hayValor(v) && Number(r.value) === Number(v); }); };
     marcar("zi", z.inicio); marcar("zs", z.salida);
@@ -1526,7 +1704,7 @@ function abrirBitacoraFort(mir, reservaId){
   const btn = dlg.querySelector("[data-asis-guardar]"), msg = dlg.querySelector(".mir-msg");
   btn.onclick = ()=> withBusy(btn, "Guardando…", async ()=>{
     const d = leerCampos(dlg, pre);
-    const { error } = await sb.from("bitacora").insert({ atleta_id: r.user_id, reserva_id: r.id, zonas: d.zonas, dolor_inicio: d.dolor_inicio, dolor_salida: d.dolor_salida, que_ocurrio: d.que_ocurrio });
+    const { error } = await guardarBitacoraSegura((x)=> sb.from("bitacora").insert({ atleta_id: r.user_id, reserva_id: r.id, zonas: x.zonas, dolor_inicio: x.dolor_inicio, dolor_salida: x.dolor_salida, que_ocurrio: x.que_ocurrio }), d);
     if(error && !/23505|duplicate|unique/i.test((error.code || "") + " " + (error.message || ""))){ msg.textContent = errorES(error); return; }
     cerrar();
     if(mir.isConnected && mir.open){ if(miradorUI.vista === "asis") verAsistenciaFort(mir, true); else if(miradorUI.vista !== "pend") verHoraMirador(mir, miradorUI.vista); }
