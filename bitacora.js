@@ -710,7 +710,12 @@ async function guardarTarjeta(dlg, card, btn){
   if(!p) return;
   const msg = card.querySelector(".mir-msg");
   const faltan = malditasSinMarcar(card, card.dataset.pre);
-  if(faltan.length){ msg.textContent = avisoMalditas(faltan); card.querySelector(".zona-row[data-maldita]")?.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+  if(faltan.length){
+    msg.textContent = avisoMalditas(faltan);
+    card.addEventListener("change", ()=>{ if(!malditasSinMarcar(card, card.dataset.pre).length) msg.textContent = ""; });
+    card.querySelector(".zona-row[data-maldita]")?.scrollIntoView({ block: "center", behavior: "smooth" });
+    return;
+  }
   await withBusy(btn, "Guardando…", async ()=>{
     const { data: nueva, error } = await sb.from("bitacora").insert({ atleta_id: p.atleta_id, reserva_id: p.sinReserva ? null : reserva, ...(p.sinReserva && p.diaSesion ? { fecha: p.diaSesion } : {}), ...leerCampos(card, card.dataset.pre) }).select("id").single();
     if(error && !/23505|duplicate|unique/i.test((error.code || "") + " " + (error.message || ""))){ msg.textContent = errorES(error); return; }
