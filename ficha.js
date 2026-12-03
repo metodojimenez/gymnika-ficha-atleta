@@ -73,7 +73,8 @@ async function renderAthleteDetail(profile, isCoach, container){
     profile.objetivo ? `Objetivo: ${profile.objetivo}` : null
   ].filter(Boolean).map(t=>`<li class="chip">${esc(t)}</li>`);
   if(isCoach && tieneLesion(profile.lesiones)) chips.push(`<li class="chip warn">Lesión: ${esc(profile.lesiones)}</li>`);
-  if(isCoach && malditasDe(profile.id).length) chips.push(`<li class="chip">${malditaChipHTML(profile.id)}</li>`);
+  /* Zonas malditas: el equipo las ve y las agrega o cambia desde la ficha (se marcan en la silueta) */
+  if(isCoach) chips.push(`<li class="chip chip-maldita">${malditaChipHTML(profile.id)}<button type="button" class="btn-link" data-ficha-maldita="${esc(profile.id)}">${malditasDe(profile.id).length ? "Cambiar zonas malditas" : "+ Agregar zona maldita"}</button></li>`);
   if(isCoach && profile.autorizacion_medica === false) chips.push(`<li class="chip warn">Sin autorización médica</li>`);
   if(isCoach && profile.tutor_id){
     const tutor = state.athleteList.find(a => a.id === profile.tutor_id);

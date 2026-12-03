@@ -270,6 +270,18 @@ async function guardarZonaMaldita(atleta, nombres){
   document.querySelectorAll(`[data-maldita-de="${atleta}"]`).forEach(el => { el.outerHTML = malditaChipHTML(atleta); });
   return null;
 }
+/* Desde la ficha del atleta: agregar o cambiar sus zonas malditas (pueden ser varias) */
+document.addEventListener("click", (e)=>{
+  const b = e.target.closest && e.target.closest("[data-ficha-maldita]");
+  if(!b || !esEquipo()) return;
+  const id = b.dataset.fichaMaldita, a = (state.athleteList || []).find(x => x.id === id) || {};
+  abrirSilueta({ eyebrow: "Ficha · zona maldita", titulo: "Zona maldita de " + (primerNombre(a.nombre) || "este atleta"),
+    malditas: malditasDe(id), onMaldita: async (nombres)=>{
+      const err = await guardarZonaMaldita(id, nombres);
+      if(!err) document.querySelectorAll(`[data-ficha-maldita="${CSS.escape(id)}"]`).forEach(x => { x.textContent = nombres.length ? "Cambiar zonas malditas" : "+ Agregar zona maldita"; });
+      return err;
+    } });
+});
 function malditaChipHTML(atleta){
   const zs = malditasDe(atleta);
   return `<span data-maldita-de="${esc(atleta)}">${zs.map(z => `<span class="maldita-chip" title="Zona principal de dolor">Zona maldita: ${esc(z)}</span>`).join(" ")}</span>`;

@@ -1714,3 +1714,6 @@ body:has(.instalar) .chat-fab{ display:none; }
 .gd-tip-autor{color:var(--ink-faint);font-size:.76rem}
 .gd-eje.hoy{fill:var(--ink);font-weight:700}
 .gd-eje.gd-mes{font-weight:700;fill:var(--ink-soft)}
+.chip-maldita{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
+.chip-maldita .btn-link{font:inherit;font-weight:600;padding:0;margin:0;min-height:0;background:none;border:0;border-radius:0;color:var(--accent-2);cursor:pointer}
+.chip-maldita [data-maldita-de]:empty{display:none}
