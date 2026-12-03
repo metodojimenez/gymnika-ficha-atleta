@@ -1699,3 +1699,18 @@ body:has(.instalar) .chat-fab{ display:none; }
 .su-prog-resp{margin:14px 0 0;padding:12px 14px;border:1px solid var(--line-strong);border-radius:12px;display:grid;gap:8px}
 .su-prog-resp legend{font-weight:700;padding:0 6px}
 .su-prog-resp label{display:flex;align-items:center;gap:8px;margin:0;font-weight:500}
+/* Gráfica del dolor: resumen de cada punto */
+.gd{position:relative}
+.gd-toque{fill:transparent;cursor:pointer;outline:none}
+.gd-toque:hover,.gd-toque.activo,.gd-toque:focus-visible{fill:rgba(53,41,47,.10);stroke:var(--ink);stroke-width:1.5}
+.gd-ayuda{margin:4px 0 0;font-size:.74rem}
+.gd-tip{position:absolute;z-index:5;padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line-strong);box-shadow:0 10px 28px rgba(53,41,47,.22);font-size:.82rem;line-height:1.35;pointer-events:none}
+.gd-tip p{margin:0 0 4px}
+.gd-tip p:last-child{margin-bottom:0}
+.gd-tip-zona{display:flex;align-items:center;gap:6px;font-weight:700;font-size:.9rem}
+.gd-tip-zona i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.gd-tip-fecha{color:var(--ink-soft)}
+.gd-tip-valor{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:6px 0 !important}
+.gd-tip-autor{color:var(--ink-faint);font-size:.76rem}
+.gd-eje.hoy{fill:var(--ink);font-weight:700}
+.gd-eje.gd-mes{font-weight:700;fill:var(--ink-soft)}

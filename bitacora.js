@@ -443,10 +443,11 @@ function seriesDolor(entradas, malditas){
       const picos = picosLimpios(z.picos);
       if(!hayValor(z.inicio) && !Object.keys(picos).length) return;
       const s = serie(z.zona, false);
-      if(hayValor(z.inicio)) s.pts.set(b.fecha, { v: Number(z.inicio), sesion: true });
+      if(hayValor(z.inicio)) s.pts.set(b.fecha, { v: Number(z.inicio), sesion: true, salida: hayValor(z.salida) ? Number(z.salida) : null, nota: z.nota || "", notaSalida: z.nota_salida || "",
+        autor: b.autor_nombre || "", comoLlego: b.como_llego || "", hallazgo: b.que_ocurrio || "", pendiente: b.pendiente || "", enCurso: !!b._enCurso });
       Object.entries(picos).forEach(([off, v]) => {
         const dia = fechaISO(sumarDias(parseFecha(b.fecha), -Number(off)));
-        if(!(s.pts.get(dia) || {}).sesion) s.pts.set(dia, { v, sesion: false });
+        if(!(s.pts.get(dia) || {}).sesion) s.pts.set(dia, { v, sesion: false, anotado: b.fecha });
       });
     });
   });
@@ -469,32 +470,79 @@ function curvaSuave(p){
 const diasGD = (a, b)=> Math.round((parseFecha(b) - parseFecha(a)) / 86400000);
 function graficaDolorHTML(series, desde, hasta, opt = {}){
   const dias = Math.max(1, diasGD(desde, hasta));
-  const H = opt.alto || 200, L = 26, R = 12, T = 10, B = 24;
-  const W = Math.round(Math.max(340, Math.min(dias * 16, 2600)));
+  const L = 26, R = 14, T = 10;
+  const W = Math.round(Math.max(340, Math.min(dias * 22, 2600)));
+  /* Se rotulan todos los días: en la semana con su nombre («vie 27»); en el historial con el número del día y el mes debajo.
+     Solo si el historial es tan largo que no caben, se rotula cada cierto número de días. */
+  const pxDia = (W - L - R) / dias, todos = dias <= 8 || pxDia >= 18;
+  const B = dias > 8 && todos ? 38 : 24, H = (opt.alto || 200) + (B - 24);
   const x = (dia)=> L + (W - L - R) * diasGD(desde, dia) / dias, y = (v)=> T + (H - T - B) * (1 - v / 10);
   const visibles = series.map(s => ({ ...s, pts: s.pts.filter(p => p.dia >= desde && p.dia <= hasta) }));
   const hayPuntos = visibles.some(s => s.pts.length);
-  const paso = Math.max(1, Math.ceil(dias / Math.max(4, Math.floor((W - L - R) / 52))));
+  const paso = todos ? 1 : Math.max(1, Math.ceil(dias / Math.max(4, Math.floor((W - L - R) / 52))));
   const marcas = []; for(let i = dias; i >= 0; i -= paso) marcas.push(fechaISO(sumarDias(parseFecha(hasta), -(dias - i))));
-  const etq = (dia)=> parseFecha(dia).toLocaleDateString("es-PE", dias <= 8 ? { weekday: "short", day: "numeric" } : { day: "numeric", month: "short" }).replace(/\./g, "");
+  const etq = (dia)=> dias > 8 && todos ? String(parseFecha(dia).getDate())
+    : parseFecha(dia).toLocaleDateString("es-PE", dias <= 8 ? { weekday: "short", day: "numeric" } : { day: "numeric", month: "short" }).replace(/\./g, "");
+  const meses = dias > 8 && todos ? marcas.filter((d, i) => i === marcas.length - 1 || d.slice(8) === "01") : [];
   const tip = (s, p)=> `${s.nombre} · ${fmtFecha(p.dia)} · ${p.v} (${rangoDolor(p.v).toLowerCase()}) · ${p.sesion ? "llegó a la sesión" : "pico del día, sin sesión"}`;
+  /* Resumen que se abre al pasar el cursor, tocar o enfocar un punto */
+  const corta = (t)=> { t = String(t || "").trim(); return t.length > 160 ? t.slice(0, 157) + "…" : t; };
+  const fila = (t, v)=> v ? `<p><b>${esc(t)}:</b> ${esc(corta(v))}</p>` : "";
+  const resumen = (s, p)=> `<p class="gd-tip-zona"><i style="background:${s.color}"></i>${esc(s.nombre)}${s.maldita ? ` <span class="gd-maldita">zona maldita</span>` : ""}</p>
+    <p class="gd-tip-fecha">${esc(mayuscula(fechaLarga(p.dia)))}${p.dia.slice(0, 4) !== todayStr().slice(0, 4) ? " " + p.dia.slice(0, 4) : ""} · ${p.sesion ? (p.enCurso ? "sesión de ahora" : "día de sesión") : "día sin sesión"}</p>
+    <p class="gd-tip-valor"><span class="dolor-pill b-${nivelDolor(p.v)}">${p.sesion ? "Llegó con" : "Pico del día"} <strong>${p.v}</strong> · ${esc(rangoDolor(p.v).toLowerCase())}</span>${p.sesion && p.salida !== null ? ` <span aria-hidden="true">→</span> <span class="dolor-pill b-${nivelDolor(p.salida)}">Se fue con <strong>${p.salida}</strong></span>` : ""}</p>
+    ${p.sesion ? fila("Al llegar", p.nota) + fila("Al irse", p.notaSalida) + fila("Cómo llegó", p.comoLlego) + fila("Hallazgos clave", p.hallazgo) + fila("Pendientes", p.pendiente) + (p.autor ? `<p class="gd-tip-autor">Bitácora de ${esc(primerNombre(p.autor))}</p>` : "")
+      : `<p class="gd-tip-autor">Anotado como pico del dolor en la sesión del ${esc(fmtFecha(p.anotado))}</p>`}`;
   const svg = `<svg class="gd-svg" viewBox="0 0 ${W} ${H}" style="min-width:${dias <= 10 ? 0 : W}px" role="img" aria-label="${esc(opt.titulo || "Gráfica del dolor")}">
     ${[0, 2, 4, 6, 8, 10].map(v => `<line class="gd-grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="gd-eje" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
-    ${marcas.map(d => `<text class="gd-eje" x="${x(d)}" y="${H - 6}" text-anchor="middle">${esc(etq(d))}</text>`).join("")}
+    ${marcas.map(d => `<text class="gd-eje${d === todayStr() ? " hoy" : ""}" x="${x(d)}" y="${H - B + 18}" text-anchor="middle">${esc(etq(d))}</text>`).join("")}
+    ${meses.map(d => `<text class="gd-eje gd-mes" x="${x(d)}" y="${H - 6}" text-anchor="start">${esc(parseFecha(d).toLocaleDateString("es-PE", { month: "long", year: "numeric" }))}</text>`).join("")}
     ${visibles.map(s => `<path class="gd-curva" d="${curvaSuave(s.pts.map(p => [x(p.dia), y(p.v)]))}" stroke="${s.color}"/>`).join("")}
-    ${visibles.map(s => s.pts.map(p => `<circle class="gd-pt ${p.sesion ? "sesion" : "libre"}" cx="${Math.round(x(p.dia) * 10) / 10}" cy="${Math.round(y(p.v) * 10) / 10}" r="${p.sesion ? 5 : 4.5}" stroke="${s.color}"><title>${esc(tip(s, p))}</title></circle>`).join("")).join("")}
+    ${visibles.map(s => s.pts.map(p => `<circle class="gd-pt ${p.sesion ? "sesion" : "libre"}" cx="${Math.round(x(p.dia) * 10) / 10}" cy="${Math.round(y(p.v) * 10) / 10}" r="${p.sesion ? 5 : 4.5}" stroke="${s.color}"/>`).join("")).join("")}
+    ${visibles.map(s => s.pts.map(p => `<circle class="gd-toque" cx="${Math.round(x(p.dia) * 10) / 10}" cy="${Math.round(y(p.v) * 10) / 10}" r="13" tabindex="0" role="button" aria-label="${esc(tip(s, p))}" data-gd-tip="${esc(resumen(s, p))}"/>`).join("")).join("")}
   </svg>`;
   const ult = (s)=> s.pts.length ? s.pts[s.pts.length - 1].v : null;
   return `<div class="gd">
     ${hayPuntos ? `<div class="gd-scroll">${svg}</div>` : `<p class="gd-vacio muted">${esc(opt.vacio || "Todavía no hay dolores marcados.")}</p>`}
     <ul class="gd-zonas">${visibles.map(s => `<li><i style="background:${s.color}"></i>${esc(s.nombre)}${s.maldita ? ` <span class="gd-maldita">zona maldita</span>` : ""}${ult(s) !== null ? ` <b class="num">${ult(s)}</b>` : ` <span class="muted">sin datos</span>`}</li>`).join("")}</ul>
-    ${hayPuntos ? `<p class="gd-leyenda"><span><i class="gd-pt-ley sesion"></i> Día de sesión: dolor con el que llegó</span><span><i class="gd-pt-ley libre"></i> Día sin sesión: pico del dolor</span></p>` : ""}
+    ${hayPuntos ? `<p class="gd-leyenda"><span><i class="gd-pt-ley sesion"></i> Día de sesión: dolor con el que llegó</span><span><i class="gd-pt-ley libre"></i> Día sin sesión: pico del dolor</span></p>
+      <p class="gd-ayuda muted">Pasa el cursor o toca un punto para ver su resumen.</p><div class="gd-tip" role="status" hidden></div>` : ""}
   </div>`;
 }
+/* Resumen flotante de un punto de la gráfica: con el cursor, al tocar (teléfono) o con el teclado */
+function mostrarTipDolor(pt){
+  const gd = pt.closest(".gd"), tip = gd && gd.querySelector(".gd-tip");
+  if(!tip) return;
+  gd.querySelectorAll(".gd-toque.activo").forEach(c => c.classList.remove("activo"));
+  pt.classList.add("activo");
+  tip.innerHTML = pt.dataset.gdTip; tip.hidden = false;
+  const g = gd.getBoundingClientRect(), r = pt.getBoundingClientRect();
+  const ancho = Math.min(280, g.width - 8);
+  tip.style.width = ancho + "px";
+  const cx = r.left + r.width / 2 - g.left;
+  tip.style.left = Math.max(4, Math.min(g.width - ancho - 4, cx - ancho / 2)) + "px";
+  const arriba = r.top - g.top - tip.offsetHeight - 6;
+  tip.style.top = (arriba >= -40 ? arriba : r.bottom - g.top + 6) + "px";
+}
+function ocultarTipDolor(gd){
+  if(!gd) return;
+  const tip = gd.querySelector(".gd-tip"); if(tip) tip.hidden = true;
+  gd.querySelectorAll(".gd-toque.activo").forEach(c => c.classList.remove("activo"));
+}
+document.addEventListener("pointerover", (e)=>{ const pt = e.target.closest && e.target.closest(".gd-toque"); if(pt && e.pointerType === "mouse") mostrarTipDolor(pt); });
+document.addEventListener("pointerout", (e)=>{ const pt = e.target.closest && e.target.closest(".gd-toque"); if(pt && e.pointerType === "mouse" && document.activeElement !== pt) ocultarTipDolor(pt.closest(".gd")); });
+document.addEventListener("focusin", (e)=>{ const pt = e.target.closest && e.target.closest(".gd-toque"); if(pt) mostrarTipDolor(pt); });
+document.addEventListener("focusout", (e)=>{ const pt = e.target.closest && e.target.closest(".gd-toque"); if(pt) ocultarTipDolor(pt.closest(".gd")); });
+document.addEventListener("click", (e)=>{
+  const pt = e.target.closest && e.target.closest(".gd-toque");
+  if(pt){ if(pt.classList.contains("activo") && e.detail && pt.dataset.fijo === "1"){ pt.dataset.fijo = ""; ocultarTipDolor(pt.closest(".gd")); } else { mostrarTipDolor(pt); pt.dataset.fijo = "1"; } return; }
+  if(!(e.target.closest && e.target.closest(".gd-tip"))) document.querySelectorAll(".gd-tip:not([hidden])").forEach(t => ocultarTipDolor(t.closest(".gd")));
+});
+document.addEventListener("keydown", (e)=>{ if(e.key === "Escape") document.querySelectorAll(".gd-tip:not([hidden])").forEach(t => ocultarTipDolor(t.closest(".gd"))); });
 /* Vista rápida del Mirador: la última semana, con lo ya guardado y lo que se está marcando en la tarjeta */
 function vistaDolorHTML(atletaId, dia, actual){
   const entradas = (miradorUI.hist[atletaId] || []).slice();
-  if(actual && actual.zonas) entradas.push({ fecha: dia, zonas: actual.zonas });
+  if(actual && actual.zonas) entradas.push({ fecha: dia, zonas: actual.zonas, como_llego: actual.como_llego, que_ocurrio: actual.que_ocurrio, pendiente: actual.pendiente, _enCurso: true });
   const desde = fechaISO(sumarDias(parseFecha(dia), -7));
   return `<p class="mir-dolor-tit">Vista rápida del dolor <span class="muted">· última semana</span></p>
     ${graficaDolorHTML(seriesDolor(entradas, malditasDe(atletaId)), desde, dia, { alto: 160, titulo: "Dolor de la última semana", vacio: "Sin dolores marcados en la última semana. Usa «Pico del dolor» para anotar los días entre sesiones." })}`;
