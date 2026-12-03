@@ -243,9 +243,10 @@ async function abrirSilueta(opts = {}){
             <button type="button" data-modo="parte" aria-pressed="true">Solo esta parte</button>
             <button type="button" data-modo="grupo" aria-pressed="false"></button></div>
           ${opts.onListo ? `<div class="sil-escala" role="group" aria-label="Dolor del 0 al 10">${SIL_COLORES.map((c, n) => `<button type="button" data-n="${n}"${n ? ` style="background:${c}"` : ""} aria-pressed="false" disabled>${n === 0 ? "Sin dolor" : n}</button>`).join("")}</div>` : ""}
-          ${opts.onMaldita ? `<label class="sil-maldita"><input type="checkbox" data-sil-maldita disabled><span><strong>Zona maldita</strong> · su zona principal de dolor. Queda en su ficha.</span></label>` : ""}
+          ${opts.onMaldita ? `<label class="sil-maldita"><input type="checkbox" data-sil-maldita disabled><span><strong>Zona maldita</strong> · zona principal de dolor (puede tener varias). Queda en su ficha.</span></label>` : ""}
           <p class="sil-msg" aria-live="polite"></p>
         </div>
+        <p class="sil-lista-tit" aria-live="polite"></p>
         <ul class="sil-lista"></ul>
         <div class="sil-acc"><button type="button" class="btn-outline" data-sil-cerrar>${opts.onListo && !opts.alCambiar ? "Cancelar" : "Cerrar"}</button>${opts.onListo ? `<button type="button" class="btn-primary" data-sil-listo>Listo</button>` : ""}</div>
       </div>
@@ -320,7 +321,8 @@ async function abrirSilueta(opts = {}){
   const zonas = {};
   IDS.forEach((id, i) => { zonas[id] = { id, i, dolor: 0 }; });
   let grupoActivo = {};   // grupo → true si se marcó «las 3»
-  let maldita = silIdDeNombre(opts.maldita);
+  /* Zonas malditas: puede haber varias (opts.malditas: nombres; opts.maldita se acepta por compatibilidad) */
+  const malditas = new Set((opts.malditas || (opts.maldita ? [opts.maldita] : [])).map(n => silIdDeNombre(n)).filter(Boolean));
   const notas = {};          // clave → comentario del dolor en esa zona
   (opts.zonas || []).forEach(z => {
     const id = silIdDeNombre(z.zona), n = Number(z.inicio);
@@ -382,7 +384,7 @@ async function abrirSilueta(opts = {}){
     const ids = idsSel(), d = zonas[ids[0]].dolor, iguales = ids.every(id => zonas[id].dolor === d);
     zonaT.textContent = nombreDe(claveSel()) + (d && iguales ? ` · ${d} de 10` : "");
     if(escalaEl) escalaEl.querySelectorAll("button").forEach(b => { b.disabled = false; b.setAttribute("aria-pressed", String(iguales && Number(b.dataset.n) === d)); });
-    if(chk){ chk.disabled = false; chk.checked = maldita === claveSel(); }
+    if(chk){ chk.disabled = false; chk.checked = malditas.has(claveSel()); }
   }
   function elegir(id){ sel = id; modo = silGrupoDe(id) && grupoActivo[silGrupoDe(id)] ? "grupo" : "parte"; msgEl.textContent = ""; pintarPanel(); destello = 1; }
   segG.onclick = (e)=>{ const b = e.target.closest("[data-modo]"); if(!b) return; modo = b.dataset.modo; pintarPanel(); destello = 1; };
@@ -396,13 +398,15 @@ async function abrirSilueta(opts = {}){
     avisarCambio();
   };
   if(chk) chk.onchange = async ()=>{
-    const nuevo = chk.checked ? claveSel() : null, antes = maldita;
+    const clave = claveSel(), poner = chk.checked;
+    const nuevas = new Set(malditas);
+    if(poner) nuevas.add(clave); else nuevas.delete(clave);
     chk.disabled = true;
-    const err = await opts.onMaldita(nuevo ? nombreDe(nuevo) : null);
+    const err = await opts.onMaldita([...nuevas].map(nombreDe));
     chk.disabled = false;
     if(err){ chk.checked = !chk.checked; msgEl.textContent = err; return; }
-    maldita = nuevo;
-    msgEl.textContent = nuevo ? `Guardado en su ficha: ${nombreDe(nuevo)} es su zona maldita.` : (antes ? "Zona maldita quitada de su ficha." : "");
+    if(poner) malditas.add(clave); else malditas.delete(clave);
+    msgEl.textContent = poner ? `Guardado en su ficha: ${nombreDe(clave)} es zona maldita${malditas.size > 1 ? ` (tiene ${malditas.size})` : ""}.` : "Zona maldita quitada de su ficha.";
     lista();
   };
   /* Zonas marcadas, como quedarán en la bitácora */
@@ -417,15 +421,30 @@ async function abrirSilueta(opts = {}){
   }
   function lista(){
     const r = resultado();
-    const m = maldita && !r.some(z => z.clave === maldita) ? [{ zona: nombreDe(maldita), inicio: null, clave: maldita }] : [];
-    const todas = [...r, ...m].sort((a, b) => (b.clave === maldita) - (a.clave === maldita) || (b.inicio || 0) - (a.inicio || 0));
-    listaEl.innerHTML = todas.length ? todas.map(z => `<li><button type="button" data-z="${esc(z.clave)}">
+    const m = [...malditas].filter(k => !r.some(z => z.clave === k)).map(k => ({ zona: nombreDe(k), inicio: null, clave: k }));
+    const todas = [...r, ...m].sort((a, b) => malditas.has(b.clave) - malditas.has(a.clave) || (b.inicio || 0) - (a.inicio || 0));
+    const tit = dlg.querySelector(".sil-lista-tit");
+    if(tit) tit.textContent = opts.onListo ? (r.length ? `${r.length === 1 ? "1 dolor marcado" : r.length + " dolores marcados"} · toca otra zona para agregar más` : "Puedes marcar varias zonas antes de «Listo»") : "";
+    listaEl.innerHTML = todas.length ? todas.map(z => `<li><div class="sil-fila"><button type="button" data-z="${esc(z.clave)}">
       <span class="sil-n${z.inicio >= 7 ? " osc" : ""}" style="background:${z.inicio ? SIL_COLORES[z.inicio] : "var(--paper-2)"}">${z.inicio || "–"}</span>
-      <span class="sil-nom">${esc(z.zona)}</span>${z.clave === maldita ? `<span class="sil-tag">Zona maldita</span>` : ""}</button>
+      <span class="sil-nom">${esc(z.zona)}</span>${malditas.has(z.clave) ? `<span class="sil-tag">Zona maldita</span>` : ""}</button>
+      ${z.inicio && opts.onListo ? `<button type="button" class="sil-quitar" data-quitar="${esc(z.clave)}" aria-label="Borrar el dolor de ${esc(z.zona)}">✕ Borrar</button>` : ""}</div>
       ${z.inicio && opts.onListo ? `<label class="sr-only" for="silNota_${esc(z.clave.replace(/\W/g, "_"))}">Comentario sobre el dolor en ${esc(z.zona)}</label>
       <textarea class="sil-nota" id="silNota_${esc(z.clave.replace(/\W/g, "_"))}" data-nota="${esc(z.clave)}" rows="1" maxlength="300" placeholder="Comentario: cómo es el dolor, cuándo aparece…">${esc(notas[z.clave] || "")}</textarea>` : ""}</li>`).join("")
       : `<li class="muted">Todavía no hay zonas marcadas.</li>`;
     listaEl.querySelectorAll("[data-nota]").forEach(t => { t.oninput = ()=>{ notas[t.dataset.nota] = t.value.trim(); if(sync) sync.estado(estadoActual(), true); avisarCambio(); }; });
+    /* Borrar un dolor marcado por error, aquí mismo, antes de «Listo» */
+    listaEl.querySelectorAll("[data-quitar]").forEach(b => b.onclick = ()=>{
+      const k = b.dataset.quitar;
+      const ids = k.startsWith("grupo:") ? SIL_GRUPOS[k.slice(6)].ids : [k];
+      ids.forEach(id => { zonas[id].dolor = 0; });
+      if(k.startsWith("grupo:")) grupoActivo[k.slice(6)] = false;
+      delete notas[k];
+      msgEl.textContent = `Se borró el dolor de ${nombreDe(k)}.`;
+      recolorear(); pintarPanel(); lista();
+      if(sync) sync.estado(estadoActual());
+      avisarCambio();
+    });
     listaEl.querySelectorAll("[data-z]").forEach(b => b.onclick = ()=>{
       const k = b.dataset.z;
       if(k.startsWith("grupo:")){ sel = SIL_GRUPOS[k.slice(6)].ids[1]; modo = "grupo"; pintarPanel(); destello = 1; }
@@ -499,6 +518,7 @@ async function abrirSilueta(opts = {}){
   const etq = dlg.querySelector(".sil-etq");
   const wp = new THREE.Vector3(), wn = new THREE.Vector3(), hc = new THREE.Vector3();
   function ponerEtiqueta(){
+    const maldita = malditas.size ? [...malditas][0] : null;
     if(!maldita){ etq.hidden = true; return; }
     const id = maldita.startsWith("grupo:") ? SIL_GRUPOS[maldita.slice(6)].ids[1] : maldita;
     const k = G.centros[IDS.indexOf(id)];

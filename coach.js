@@ -117,7 +117,7 @@ async function renderPlanCoach(profile){
   /* Transición: además del acceso de fortalecimiento, las sesiones de terapia (y el color de riesgo para el horario de terapia) */
   const terHTML = cat !== "transicion" ? "" : `
     <div class="trans-ter-coach">
-      <p class="eyebrow">Terapia</p>
+      <p class="eyebrow">Ejercicios correctivos</p>
       ${riesgoPickerHTML(profile)}
       ${sesionesHTML(rs, { propio: false, sinCredito: master })}
       ${avisoSesiones}
@@ -128,7 +128,7 @@ async function renderPlanCoach(profile){
       </div>
       ${creditoControlHTML(profile, plan, rs)}` : ""}
       <div id="adjMsg" aria-live="polite"></div>
-      <p class="eyebrow" style="margin-top:14px">Fortalecimiento</p>
+      <p class="eyebrow" style="margin-top:14px">Performance</p>
     </div>`;
   box.innerHTML = catSelect + terHTML + `
     <div class="plan-hero compact"><div class="plan-big">
@@ -470,8 +470,8 @@ async function renderCoachAgenda(main){
       ${agendaUI.semana === fechaISO(lunesDe(hoy)) ? "" : `<button type="button" class="btn-link" id="agHoy">Esta semana</button>`}
     </div>
     <p class="wk-leyenda">
-      ${areaCoach() === "fortalecimiento" ? "" : `<span class="wk-l-titulo">Terapia:</span>${COLORES_RIESGO.map(([k, n]) => `<span><i class="wk-sw r-${k}"></i>${n}</span>`).join("")}<span><i class="wk-sw r-sin"></i>Sin color</span>`}
-      ${areaCoach() === "terapia" ? "" : `<span class="${areaCoach() ? "" : "wk-l-sep"}"><i class="wk-sw fort"></i>Fortalecimiento</span>`}<span>✓ llegó</span>
+      ${areaCoach() === "fortalecimiento" ? "" : `<span class="wk-l-titulo">Ejercicios correctivos:</span>${COLORES_RIESGO.map(([k, n]) => `<span><i class="wk-sw r-${k}"></i>${n}</span>`).join("")}<span><i class="wk-sw r-sin"></i>Sin color</span>`}
+      ${areaCoach() === "terapia" ? "" : `<span class="${areaCoach() ? "" : "wk-l-sep"}"><i class="wk-sw fort"></i>Performance</span>`}<span>✓ llegó</span>
     </p>
     <div id="wkBody"><div class="skel skel-block" style="height:320px"></div></div></div>`;
   const ir = (iso)=>{ agendaUI.semana = iso; renderCoachAgenda(main); };
@@ -522,7 +522,7 @@ async function pintarSemana(main){
       const pasado = inicioLocal(iso, h.hora) < ahora;
       return `
         <div class="wk-slot ${h.categoria === "terapia" ? "ter" : "fort"}${h.bloqueo ? " bloq" : ""}${pasado ? " pasado" : ""}">
-          <button type="button" class="wk-cap" data-slot="${esc(h.id)}|${iso}" aria-label="Abrir ${esc(h.bloqueo ? `${h.bloqueo} (bloqueado)` : CATEGORIAS[h.categoria].nombre)} del ${esc(fechaLarga(iso))} a las ${horaCorta(h.hora)}: ${conf.length} de ${h.aforo}${esMaster() ? (pasado ? ". Registrar quienes vinieron" : ". Agregar personas") : ""}"><span aria-hidden="true">${h.categoria === "terapia" ? "Terapia" : h.bloqueo ? `<span class="wk-bloq">🔒 ${esc(h.bloqueo)}</span>` : "Fortalecimiento"} · <span class="num">${conf.length}/${h.aforo}</span>${llegaron ? ` · <span class="num">${llegaron}</span> ✓` : ""}</span>${esMaster() ? `<span class="wk-mas" aria-hidden="true">+</span>` : ""}</button>
+          <button type="button" class="wk-cap" data-slot="${esc(h.id)}|${iso}" aria-label="Abrir ${esc(h.bloqueo ? `${h.bloqueo} (bloqueado)` : CATEGORIAS[h.categoria].nombre)} del ${esc(fechaLarga(iso))} a las ${horaCorta(h.hora)}: ${conf.length} de ${h.aforo}${esMaster() ? (pasado ? ". Registrar quienes vinieron" : ". Agregar personas") : ""}"><span aria-hidden="true">${h.categoria === "terapia" ? "Ejercicios correctivos" : h.bloqueo ? `<span class="wk-bloq">🔒 ${esc(h.bloqueo)}</span>` : "Performance"} · <span class="num">${conf.length}/${h.aforo}</span>${llegaron ? ` · <span class="num">${llegaron}</span> ✓` : ""}</span>${esMaster() ? `<span class="wk-mas" aria-hidden="true">+</span>` : ""}</button>
           ${rs.length ? `<ul class="wk-people">${rs.map(r => {
             const p = perfil(r.user_id);
             const tono = h.categoria === "terapia" ? `r-${(state.riesgo || {})[r.user_id] || "sin"}` : "fort";
@@ -1063,20 +1063,107 @@ function alertasListaHTML(alertas){
       ${areaCoach() ? "" : `<span class="flag cat-${a.categoria}">${CATEGORIAS[a.categoria].nombre}</span>`}
     </a></li>`).join("")}</ul>`;
 }
+/* ---------- Sección «Alertas» (antes era un panel dentro de Hoy) ---------- */
+async function renderCoachAlertas(main){
+  const area = areaCoach();
+  const nota = !area ? "Performance: última semana de acceso · Ejercicios correctivos: sin sesiones por agendar y 2 o menos agendadas"
+    : area === "terapia" ? "Pacientes sin sesiones por agendar y con 2 o menos agendadas" : "Alumnos en su última semana de acceso";
+  main.innerHTML = `<div class="detail"><header class="detail-head">
+    <a class="back" href="#/">← Atletas</a>
+    <p class="eyebrow">${esc(ROLES_EQUIPO[state.profile.role] || "Panel del coach")}</p><h1>Alertas</h1>
+    <p class="lede">${esc(nota)}</p></header>
+    <div class="grid">
+      ${esMaster() ? `<section class="panel span-12" aria-labelledby="aSp" id="alSinPrograma" hidden><div class="panel-head"><h2 id="aSp">Sin programa asignado</h2><span class="muted">Cuentas nuevas: asígnales su programa desde su ficha</span></div>
+        <div id="alSinProgramaLista"></div></section>
+      <section class="panel span-12" aria-labelledby="aVe" id="alVencidos" hidden><div class="panel-head"><h2 id="aVe">Acceso vencido · renovar</h2><span class="muted">Performance: se les venció el mes</span></div>
+        <div id="alVencidosLista"></div></section>` : ""}
+      <section class="panel span-12 hoy-alertas" aria-labelledby="hAl"><div class="panel-head"><h2 id="hAl">Por vencer</h2><span class="muted" id="alCuenta"></span></div>
+        <div id="hoyAlertas"><div class="skel skel-block"></div></div></section>
+    </div></div>`;
+  const [alertas, vencidos] = await Promise.all([cargarAlertas(), esMaster() ? cargarVencidos() : Promise.resolve([])]);
+  if(!document.getElementById("hoyAlertas")) return;
+  document.getElementById("hoyAlertas").innerHTML = alertasListaHTML(alertas);
+  document.getElementById("alCuenta").textContent = alertas.length ? plural(alertas.length, "alerta", "alertas") : "";
+  if(!esMaster()) return;
+  const sin = (state.athleteList || []).filter(a => !a.categoria && !a.tutor_id);
+  document.getElementById("alSinPrograma").hidden = !sin.length;
+  document.getElementById("alSinProgramaLista").innerHTML = `<ul class="alert-list">${sin.map(a => `
+    <li><a class="alert-item" href="#/atleta/${encodeURIComponent(a.id)}"><span class="alert-dot" aria-hidden="true"></span>
+      <span class="alert-txt"><strong>${esc(a.nombre || "(sin nombre)")}</strong><span>Se registró y espera su programa</span></span>
+      <span class="flag alerta">Asignar</span></a></li>`).join("")}</ul>`;
+  pintarVencidos(vencidos);
+}
+function pintarVencidos(vencidos){
+  const sec = document.getElementById("alVencidos"), box = document.getElementById("alVencidosLista");
+  if(!sec || !box) return;
+  sec.hidden = !vencidos.length;
+  box.innerHTML = `<ul class="alert-list renov-list">${vencidos.map(v => `
+    <li class="renov-item"><a class="alert-item" href="#/atleta/${encodeURIComponent(v.a.id)}"><span class="alert-dot" aria-hidden="true"></span>
+      <span class="alert-txt"><strong>${esc(v.a.nombre || "Alumno")}</strong><span>Su acceso venció el ${esc(fmtFecha(v.fin, true))}</span></span></a>
+      <button type="button" class="btn-primary sm" data-renovar="${esc(v.a.id)}">Renovar un mes</button></li>`).join("")}</ul><div id="alVencidosMsg" aria-live="polite"></div>`;
+  box.querySelectorAll("[data-renovar]").forEach(b => { b.onclick = ()=> withBusy(b, "…", async ()=>{
+    const v = vencidos.find(x => x.a.id === b.dataset.renovar);
+    const err = await renovarAcceso(v);
+    if(err){ showError(document.getElementById("alVencidosMsg"), err); return; }
+    pintarVencidos(await cargarVencidos());
+  }); });
+}
+/* ---------- Performance: mes vencido → el master acepta la renovación por el próximo mes ----------
+   Vencido = su último acceso terminó en los últimos 21 días y no tiene otro vigente ni futuro.
+   Renovar = 30 días más desde el día siguiente al vencimiento (rpc asignar_acceso, la misma de «Habilitar acceso»). */
+async function cargarVencidos(){
+  const hoy = todayStr();
+  const { data, error } = await sb.from("membresias").select("user_id, inicio, fin").gte("fin", fechaISO(sumarDias(parseFecha(hoy), -21)));
+  if(error){ console.error(error); return []; }
+  const ult = {};
+  (data || []).forEach(m => { if(!ult[m.user_id] || m.fin > ult[m.user_id]) ult[m.user_id] = m.fin; });
+  return (state.athleteList || []).filter(a => (a.categoria === "fortalecimiento" || a.categoria === "transicion") && ult[a.id] && ult[a.id] < hoy)
+    .map(a => ({ a, fin: ult[a.id] })).sort((x, y) => x.fin.localeCompare(y.fin));
+}
+async function renovarAcceso(v){
+  const desde = fechaISO(sumarDias(parseFecha(v.fin), 1));
+  const { error } = await sb.rpc("asignar_acceso", { p_user: v.a.id, p_desde: desde, p_dias: 30 });
+  return error || null;
+}
+/* Ventana para los master al entrar: una por día por cada alumno vencido, hasta que se renueve o se diga «Ahora no» */
+async function revisarRenovaciones(){
+  if(!esMaster()) return;
+  const hoy = todayStr();
+  const visto = (v)=>{ try{ return localStorage.getItem(`gymRenov:${v.a.id}:${v.fin}`) === hoy; } catch { return false; } };
+  const lista = (await cargarVencidos()).filter(v => !visto(v));
+  if(!lista.length) return;
+  if(document.querySelector("dialog[open], .overlay")){ setTimeout(revisarRenovaciones, 4000); return; }
+  const d = openDialog(lista.length === 1 ? "Renovación de acceso" : `Renovaciones de acceso (${lista.length})`, `
+    <p style="margin-top:0">${lista.length === 1 ? "A este alumno de Performance se le venció su mes." : "A estos alumnos de Performance se les venció su mes."} ¿Aceptas la renovación automática por el próximo mes (30 días)?</p>
+    <ul class="renov-pop">${lista.map(v => `<li data-renov-de="${esc(v.a.id)}">
+      <span class="renov-quien"><strong>${esc(v.a.nombre || "Alumno")}</strong><span class="muted">Venció el ${esc(fmtFecha(v.fin, true))} · nuevo acceso del ${esc(fmtFecha(fechaISO(sumarDias(parseFecha(v.fin), 1)), true))} al ${esc(fmtFecha(fechaISO(sumarDias(parseFecha(v.fin), 30)), true))}</span></span>
+      <span class="renov-acc"><button type="button" class="btn-outline sm" data-renov-no>Ahora no</button><button type="button" class="btn-primary sm" data-renov-si>Aceptar</button></span></li>`).join("")}</ul>
+    <div id="renovMsg" aria-live="polite"></div>
+    <p class="muted" style="margin-bottom:0">«Ahora no» te lo vuelve a preguntar mañana. También están en la sección Alertas.</p>`);
+  const fila = (b)=> b.closest("[data-renov-de]");
+  const quitar = (li)=>{ li.remove(); if(!d.el.querySelector("[data-renov-de]")) d.close(); };
+  d.el.querySelectorAll("[data-renov-no]").forEach(b => { b.onclick = ()=>{
+    const v = lista.find(x => x.a.id === fila(b).dataset.renovDe);
+    try{ localStorage.setItem(`gymRenov:${v.a.id}:${v.fin}`, hoy); } catch { /* sin almacenamiento */ }
+    quitar(fila(b));
+  }; });
+  d.el.querySelectorAll("[data-renov-si]").forEach(b => { b.onclick = ()=> withBusy(b, "…", async ()=>{
+    const v = lista.find(x => x.a.id === fila(b).dataset.renovDe);
+    const err = await renovarAcceso(v);
+    if(err){ showError(d.el.querySelector("#renovMsg"), err); return; }
+    quitar(fila(b));
+  }); });
+}
 async function renderCoachHoy(main){
   const area = areaCoach();
-  const nota = !area ? "Fortalecimiento: última semana de acceso · Terapia: sin sesiones por agendar y 2 o menos agendadas"
-    : area === "terapia" ? "Pacientes sin sesiones por agendar y con 2 o menos agendadas" : "Alumnos en su última semana de acceso";
   main.innerHTML = `<div class="detail"><header class="detail-head">
     <a class="back" href="#/">← Atletas</a>
     <p class="eyebrow">${esc(ROLES_EQUIPO[state.profile.role] || "Panel del coach")}</p><h1>Hoy</h1>
     <p class="lede hoy-fecha">${esc(fechaLarga(todayStr()))}${area ? " · " + CATEGORIAS[area].nombre : ""}</p></header>
     <div class="grid">
       ${turnoBarHTML()}
-      ${area === "terapia" ? "" : `<section class="panel span-12 rt-hoy" aria-labelledby="hRt"><div class="panel-head"><h2 id="hRt">Esta semana toca</h2><span class="muted">Fortalecimiento · toca una rutina para leerla entera</span></div>
+      ${area === "terapia" ? "" : `<section class="panel span-12 rt-hoy" aria-labelledby="hRt"><div class="panel-head"><h2 id="hRt">Esta semana toca</h2><span class="muted">Performance · toca una rutina para leerla entera</span></div>
         <div id="hoyRutinas"><div class="skel skel-line" style="width:70%"></div></div></section>`}
-      <section class="panel span-12 hoy-alertas" aria-labelledby="hAl"><div class="panel-head"><h2 id="hAl">Alertas</h2><span class="muted">${nota}</span></div>
-        <div id="hoyAlertas"><div class="skel skel-block"></div></div></section>
       ${esMaster() ? `<section class="panel span-6 tareas-panel" aria-labelledby="hTm"><div class="panel-head"><h2 id="hTm">Tareas de los master</h2><span class="muted" id="tmCuenta"></span></div>
         <p class="muted tareas-nota">Solo entre los master coach. Para darle una tarea a un coach, usa <a href="#tareasEquipo" class="link-inline" data-ir-equipo>Tareas del equipo</a>.</p>
         ${formTareaHTML("master")}
@@ -1089,7 +1176,7 @@ async function renderCoachHoy(main){
       <section class="panel span-12" aria-labelledby="hCl"><div class="panel-head"><h2 id="hCl">Clases de hoy</h2><span class="muted" id="hoyResumen"></span></div>
         <div id="hoyBody"><div class="skel skel-block"></div></div>
         <p class="muted wk-nota">Toca un nombre para marcar asistencia, cancelar o abrir su ficha. Se actualiza solo cada 30 segundos.</p></section>
-      ${area === "terapia" ? "" : `<section class="panel span-12" aria-labelledby="hMf"><p class="eyebrow">Fortalecimiento · Podio</p><div class="panel-head"><h2 id="hMf">Los más aplicados del mes</h2></div>
+      ${area === "terapia" ? "" : `<section class="panel span-12" aria-labelledby="hMf"><p class="eyebrow">Performance · Podio</p><div class="panel-head"><h2 id="hMf">Los más aplicados del mes</h2></div>
         <div id="mejoresCoach"><div class="skel skel-block"></div></div></section>`}
     </div></div>`;
   pintarTurno();
@@ -1119,7 +1206,8 @@ async function pintarHoy(){
     area === "terapia" ? Promise.resolve(null) : cargarRutinasDeHoy()
   ]);
   if(!document.getElementById("hoyBody")) return;
-  document.getElementById("hoyAlertas").innerHTML = alertasListaHTML(alertas);
+  const nb = document.querySelector('[data-nav="alertas"] .cn-badge');
+  if(nb && alertas) nb.textContent = alertas.length;
   const rtBox = document.getElementById("hoyRutinas");
   if(rtBox){ rutinaSel.rh = rh; if(rh) repintarSemana(rtBox, false); else rtBox.innerHTML = rutinasHoyHTML(null); }
   if(error){ body.innerHTML = `<div class="error" role="alert">${esc(errorES(error))}</div>`; return; }
@@ -1232,8 +1320,8 @@ async function renderCoachResumen(main){
   const tiles = [
     statTile("Ingresos del mes", ingresos.length ? ingresos.map(x => `<span class="rs-money">${dinero(x.total, x.moneda)}</span>`).join("") : "—",
       pagos ? plural(pagos, "pago aprobado", "pagos aprobados") : "Sin pagos aprobados"),
-    statTile("Fortalecimiento activos", `<span class="num">${r.activos_fortalecimiento || 0}</span>`, "con acceso vigente hoy"),
-    statTile("Terapia activos", `<span class="num">${r.activos_terapia || 0}</span>`, "con sesiones o reserva cercana"),
+    statTile("Performance activos", `<span class="num">${r.activos_fortalecimiento || 0}</span>`, "con acceso vigente hoy"),
+    statTile("Ejercicios correctivos activos", `<span class="num">${r.activos_terapia || 0}</span>`, "con sesiones o reserva cercana"),
     statTile("Nuevos en el mes", `<span class="num">${(nuevos.terapia || 0) + (nuevos.fortalecimiento || 0)}</span>`,
       `${nuevos.terapia || 0} terapia · ${nuevos.fortalecimiento || 0} fortalecimiento`),
     statTile("Asistencias del mes", `<span class="num">${r.asistencias_mes || 0}</span>`, "llegadas registradas")

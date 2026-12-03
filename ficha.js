@@ -73,7 +73,7 @@ async function renderAthleteDetail(profile, isCoach, container){
     profile.objetivo ? `Objetivo: ${profile.objetivo}` : null
   ].filter(Boolean).map(t=>`<li class="chip">${esc(t)}</li>`);
   if(isCoach && tieneLesion(profile.lesiones)) chips.push(`<li class="chip warn">Lesión: ${esc(profile.lesiones)}</li>`);
-  if(isCoach && (state.maldita || {})[profile.id]) chips.push(`<li class="chip">${malditaChipHTML(profile.id)}</li>`);
+  if(isCoach && malditasDe(profile.id).length) chips.push(`<li class="chip">${malditaChipHTML(profile.id)}</li>`);
   if(isCoach && profile.autorizacion_medica === false) chips.push(`<li class="chip warn">Sin autorización médica</li>`);
   if(isCoach && profile.tutor_id){
     const tutor = state.athleteList.find(a => a.id === profile.tutor_id);
@@ -103,12 +103,12 @@ async function renderAthleteDetail(profile, isCoach, container){
     /* Tu reloj: pasos y sueño + atajo a «Entrenamiento fuera de Gymnika» (vive en Progreso) */
     /* Mi ficha empieza con el carnet (logros.js) */
     /* El podio del mes es solo de fortalecimiento (y transición) */
-    const carnet = `<div class="span-12">${carnetHTML(profile)}</div>` + (cat === "terapia" ? "" : panelHTML("mejoresCard", "Los más aplicados del mes", 12, { eyebrow: "Fortalecimiento · Podio" }));
+    const carnet = `<div class="span-12">${carnetHTML(profile)}</div>` + (cat === "terapia" ? "" : panelHTML("mejoresCard", "Los más aplicados del mes", 12, { eyebrow: "Performance · Podio" }));
     const reloj = panelHTML("relojCard", "Tu reloj", 12, { eyebrow: "Pasos, sueño y entrenamientos" });
     tabsAlumno = esTerapia ? {
       inicio: `
     ${hoyAlumno}
-    ${panelHTML("planCard", esHijo ? "Sus sesiones" : "Mis sesiones", 12, { cls: "plan-panel", eyebrow: "Terapia" })}
+    ${panelHTML("planCard", esHijo ? "Sus sesiones" : "Mis sesiones", 12, { cls: "plan-panel", eyebrow: "Ejercicios correctivos" })}
     ${reloj}
     ${consejoVinetaHTML(tip)}
     ${familia}`,
@@ -127,7 +127,7 @@ async function renderAthleteDetail(profile, isCoach, container){
     } : {
       inicio: `
     ${hoyAlumno}
-    ${panelHTML("planCard", cat === "transicion" ? (esHijo ? "Su plan" : "Mi plan") : (esHijo ? "Su acceso" : "Mi acceso"), 8, { cls: "plan-panel", eyebrow: cat === "transicion" ? "Transición · terapia y fortalecimiento" : "Fortalecimiento" })}
+    ${panelHTML("planCard", cat === "transicion" ? (esHijo ? "Su plan" : "Mi plan") : (esHijo ? "Su acceso" : "Mi acceso"), 8, { cls: "plan-panel", eyebrow: cat === "transicion" ? "Transición · terapia y fortalecimiento" : "Performance" })}
     ${panelHTML("constanciaCard", "Tu rueda de constancia", 4, { eyebrow: "Desde tu último entrenamiento" })}
     ${reloj}
     ${estirar}`,
@@ -152,7 +152,7 @@ async function renderAthleteDetail(profile, isCoach, container){
     };
   } else if(esTerapia){
     panels = `
-    ${panelHTML("planCard", esMaster() ? "Plan y pagos" : "Sesiones", 12, { eyebrow: "Terapia" })}
+    ${panelHTML("planCard", esMaster() ? "Plan y pagos" : "Sesiones", 12, { eyebrow: "Ejercicios correctivos" })}
     ${agendaMasterHTML(profile)}
     ${panelHTML("evolucionCard", "Evolución", 12, { eyebrow: "Color de riesgo y dolor en el tiempo" })}
     ${panelHTML("notasCard", "Notas del coach", 6)}
@@ -431,7 +431,7 @@ function registroCamposHTML(profile, prefix){
   return `
     <div><label for="${prefix}fnac">Fecha de nacimiento${req}</label><input type="date" id="${prefix}fnac" required value="${v(profile.fecha_nacimiento)}" max="${todayStr()}"></div>
     <div><label for="${prefix}tel">Teléfono (WhatsApp)${req}</label><input type="tel" inputmode="tel" autocomplete="tel" id="${prefix}tel" required value="${v(profile.telefono)}" placeholder="Ej: 987 654 321"></div>
-    <div class="full"><label for="${prefix}les">Lesión o molestia <span class="muted">(obligatorio si vienes a terapia o en transición)</span></label>
+    <div class="full"><label for="${prefix}les">Lesión o molestia <span class="muted">(si tienes alguna)</span></label>
       <input id="${prefix}les" value="${v(profile.lesiones)}" placeholder="Ej: dolor de rodilla derecha al correr"></div>`;
 }
 function registroDatos(prefix, categoria){

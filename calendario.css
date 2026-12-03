@@ -1613,3 +1613,48 @@ body:has(.instalar) .chat-fab{ display:none; }
 .mc-ver{ display:inline-block; margin:6px 2px 0; font-size:13.5px; }
 .mini-carnet.p1 .mc-top, .mini-carnet.p2 .mc-top, .mini-carnet.p3 .mc-top{ padding-right:48px; }
 .mir-nav .mir-todos{ flex:none; width:auto; margin:0 0 0 10px; }
+
+/* ---------- Dic 2026: botón Atrás, alertas aparte, renovaciones, bitácora con hallazgos y zonas malditas ---------- */
+.btn-atras{ width:auto; height:36px; padding:0 10px 0 6px; gap:2px; display:inline-flex; align-items:center; border:1px solid var(--line); border-radius:999px; font:inherit; font-size:14px; font-weight:700; color:var(--ink); background:var(--surface); flex:none; margin-right:6px; }
+.btn-atras[hidden]{ display:none; }
+.btn-atras svg{ width:18px; height:18px; }
+@media (max-width:520px){ .btn-atras span{ display:none; } .btn-atras{ padding:0 8px; } }
+.sin-programa{ max-width:520px; margin:40px auto; padding:28px 20px; text-align:center; display:grid; gap:12px; justify-items:center; }
+.sin-programa h1{ font-size:26px; margin:0; }
+.renov-list .renov-item, .renov-pop li{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.renov-list .renov-item .alert-item{ flex:1 1 220px; min-width:0; }
+.renov-list .renov-item .btn-primary{ width:auto; margin:0; flex:none; }
+.sheet-body ul.renov-pop, .renov-pop{ list-style:none; margin:0 0 10px; padding:0; display:grid; gap:8px; }
+.renov-pop li{ padding:10px 12px; border:1px solid var(--line); border-radius:12px; background:var(--surface); justify-content:space-between; }
+.renov-quien{ display:grid; min-width:0; flex:1 1 200px; }
+.renov-quien .muted{ font-size:13px; }
+.renov-acc{ display:flex; gap:6px; flex:none; }
+.renov-acc button{ width:auto; margin:0; }
+/* Dolor por colores: 0 verde, desde 1 amarillo y sube hasta rojo */
+.burbuja.b-d0{ --bub:#2E9B57; } .burbuja.b-d1{ --bub:#D9A800; } .burbuja.b-d2{ --bub:#E89318; } .burbuja.b-d3{ --bub:#E56A1B; } .burbuja.b-d4{ --bub:#CF3A2E; } .burbuja.b-d5{ --bub:#8E1410; }
+.dolor-pill.b-d0{ color:#1F7A43; background:#EEF8F1; border-color:#A9D9BA; }
+.dolor-pill.b-d1{ color:#6E5600; background:#FFF6CC; border-color:#EBCF55; }
+.dolor-pill.b-d2{ color:#8A4E0B; background:#FDEFD9; border-color:#F0C07E; }
+.dolor-pill.b-d3{ color:#9A3F0A; background:#FDE6D6; border-color:#F0A878; }
+.dolor-pill.b-d4{ color:#B42318; background:#FCEDEB; border-color:#F1C7C2; }
+.dolor-pill.b-d5{ color:#fff; background:#8E1410; border-color:#8E1410; }
+.mir-ult-dolor{ border-left:4px solid transparent; padding-left:6px; }
+.mir-ult-dolor.b-d0{ border-left-color:#2E9B57; } .mir-ult-dolor.b-d1{ border-left-color:#D9A800; } .mir-ult-dolor.b-d2{ border-left-color:#E89318; }
+.mir-ult-dolor.b-d3{ border-left-color:#E56A1B; } .mir-ult-dolor.b-d4{ border-left-color:#CF3A2E; } .mir-ult-dolor.b-d5{ border-left-color:#8E1410; }
+/* Mirador: descubrimientos clave primero */
+.mir-desc{ border:1px solid #BFE0DE; border-left:4px solid var(--accent); background:var(--accent-tint); border-radius:12px; padding:10px 12px; margin:0 0 10px; }
+.mir-desc.vacio{ background:var(--surface); border-color:var(--line); border-left-color:var(--line-strong); }
+.mir-desc-tit{ margin:0 0 6px; font-size:12px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; color:var(--accent-2); }
+.mir-desc ol{ list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+.mir-desc-meta{ margin:0; font-size:12.5px; color:var(--ink-soft); }
+.mir-desc-txt{ margin:0; font-size:15px; line-height:1.4; white-space:pre-wrap; overflow-wrap:anywhere; }
+.mir-desc .mir-ult{ margin-top:8px; }
+/* Zonas malditas sugeridas en «Dolor al llegar» */
+.zona-row.es-maldita{ border:1.5px solid #E7B9B4; background:#FFF7F6; border-radius:12px; padding:8px 10px; }
+.zona-maldita-tag{ margin:0 0 6px; font-size:12px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:#B42318; }
+/* Silueta: lista de dolores marcados con «Borrar» */
+.sil-lista-tit{ margin:0 0 6px; font-size:13px; font-weight:700; color:var(--ink-soft); }
+.sil-lista-tit:empty{ display:none; }
+.sil-fila{ display:flex; gap:6px; align-items:stretch; }
+.sil-fila > button[data-z]{ flex:1 1 auto; min-width:0; }
+.sil-lista li .sil-quitar{ width:auto; flex:none; padding:7px 10px; font-size:13px; font-weight:700; color:var(--danger); border-color:#F1C7C2; background:#FFF7F6; white-space:nowrap; }

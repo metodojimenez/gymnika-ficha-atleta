@@ -3,8 +3,8 @@
    Este archivo solo muestra la información y llama a esas funciones. */
 
 const CATEGORIAS = {
-  terapia: { nombre: "Terapia", desc: "Sesiones de terapia con reserva de horario. Compras sesiones y cada una vale 1 token." },
-  fortalecimiento: { nombre: "Fortalecimiento", registro: "Entrenamiento físico", desc: "Entrenamiento con reserva de horario y acceso mensual." },
+  terapia: { nombre: "Ejercicios correctivos", desc: "Sesiones de terapia con reserva de horario. Compras sesiones y cada una vale 1 token." },
+  fortalecimiento: { nombre: "Performance", desc: "Entrenamiento con reserva de horario y acceso mensual." },
   /* Paso de la terapia de vuelta al deporte: hace las dos. El acceso de fortalecimiento lo habilita un master coach */
   transicion: { nombre: "Transición", desc: "Estás pasando de la terapia a volver al deporte: haces las dos, con reserva de horario en terapia y en fortalecimiento. Tu acceso a fortalecimiento se coordina en el centro." }
 };
@@ -35,13 +35,13 @@ La Ficha del Atleta es la herramienta de Gymnika para registrar tu información,
 2. Tus datos
 Usamos tus datos personales y de salud (lesiones, autorización médica, medidas) solo para planificar y hacer seguimiento de tu entrenamiento o terapia. Solo los ven tú y el equipo de coaches de Gymnika. Puedes pedir que corrijamos o eliminemos tus datos escribiéndonos. Tratamos tu información conforme a la Ley N.° 29733, Ley de Protección de Datos Personales del Perú.
 
-3. Terapia: sesiones con tokens
+3. Ejercicios correctivos: sesiones con tokens
 Cada sesión de terapia usa 1 token. Los tokens se compran en paquetes y se acreditan cuando el coach valida tu pago (Yape, Plin o transferencia). Cada horario tiene un aforo máximo; si está lleno, entras a la lista de espera y, si se libera un cupo, tu reserva se confirma automáticamente usando 1 token.
 
 4. Cancelaciones
 Puedes cancelar sin costo hasta 24 horas antes del inicio de tu sesión y el token vuelve a tu saldo. Si cancelas con menos de 24 horas o no asistes, el token se pierde.
 
-5. Fortalecimiento: acceso mensual
+5. Performance: acceso mensual
 El acceso mensual te permite asistir en los horarios de fortalecimiento durante el periodo pagado. Debes reservar tu horario en la app antes de venir; sin reserva no se registra tu entrada. Si no puedes asistir, cancela para liberar el cupo.
 
 6. Suscripciones
@@ -62,7 +62,7 @@ Gymnika puede actualizar estas condiciones; te avisaremos dentro de la app.`;
 const planes = { ajustes: null, horarios: null, paquetes: null };
 
 /* ---------- Utilidades ---------- */
-/* Terapia se cobra en dólares y fortalecimiento en soles: cada paquete y cada pago guarda su moneda */
+/* Ejercicios correctivos se cobra en dólares y fortalecimiento en soles: cada paquete y cada pago guarda su moneda */
 function dinero(n, moneda){
   const x = Number(n);
   const num = Number.isInteger(x) ? x.toLocaleString("en-US") : x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -475,7 +475,7 @@ async function renderPlanAlumno(profile){
       .sort((a, b) => String(a.inicio).localeCompare(String(b.inicio)));
     const terHTML = cat === "transicion" ? `
       <div class="trans-ter">
-        <p class="eyebrow">Terapia</p>
+        <p class="eyebrow">Ejercicios correctivos</p>
         ${sesionesHTML(resumenSesiones(plan, cat), { propio })}
         <button type="button" class="btn-outline" id="btnComprarTer">Comprar sesiones</button>
       </div>` : "";
@@ -485,7 +485,7 @@ async function renderPlanAlumno(profile){
       : `<button type="button" class="btn-outline" id="btnComprar">${est.vigente || est.futura ? "Renovar acceso" : "Comprar acceso mensual"}</button>`;
     box.innerHTML = `
       ${terHTML}
-      ${cat === "transicion" ? `<p class="eyebrow trans-eyebrow">Fortalecimiento</p>` : ""}
+      ${cat === "transicion" ? `<p class="eyebrow trans-eyebrow">Performance</p>` : ""}
       <div class="perfil">
         <div class="plan-big">${estadoHTML}</div>
         <div class="perfil-acciones">
@@ -783,7 +783,7 @@ async function prepararComprobante(file){
 }
 
 /* ====================== ALUMNO: RESERVAR EN EL CALENDARIO (TERAPIA Y FORTALECIMIENTO) ======================
-   Terapia: cada reserva usa 1 sesión y hay lista de espera. Fortalecimiento: reservar es obligatorio para entrar,
+   Ejercicios correctivos: cada reserva usa 1 sesión y hay lista de espera. Performance: reservar es obligatorio para entrar,
    no usa sesiones y solo se puede en días que cubre el acceso mensual. Se reserva hasta el último día del mes siguiente. */
 const MESES_LARGOS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const reservaUI = { mes: null, dia: null };
@@ -990,7 +990,7 @@ function avisoSinSesionesHTML(profile, credito){
   return `${paraDe(profile) ? "No tiene" : "No tienes"} sesiones disponibles. <button type="button" class="link-inline" id="btnComprarDesdeReservas">Compra un paquete</button> para reservar.`;
 }
 
-/* ---------- Fortalecimiento: horario fijo semanal (una hora por día; se reserva solo cada semana) ---------- */
+/* ---------- Performance: horario fijo semanal (una hora por día; se reserva solo cada semana) ---------- */
 function horarioFijoHTML(plan, hs){
   const elegidos = hs.filter(h => (plan.fijo || []).some(f => f.horario_id === h.id)).sort((a, b) => a.dia_semana - b.dia_semana);
   return `
@@ -1099,7 +1099,7 @@ function confirmarReserva(profile, h, fecha, o, aj, saldo, reemplaza){
     <div class="confirm-slot">
       <span class="cs-day">${DIAS_SEMANA[h.dia_semana]} ${ini.getDate()} de ${MESES_LARGOS[ini.getMonth()]}</span>
       <span class="cs-time num">${horaCorta(h.hora)}</span>
-      <span class="muted">${h.duracion_min} minutos · ${esTer ? "Terapia" : "Fortalecimiento"}${propio ? "" : " · " + esc(profile.nombre || "")}</span>
+      <span class="muted">${h.duracion_min} minutos · ${esTer ? "Ejercicios correctivos" : "Performance"}${propio ? "" : " · " + esc(profile.nombre || "")}</span>
     </div>
     ${reglas}
     ${lugaresHTML}
@@ -1167,7 +1167,7 @@ async function revisarOfertasEspera(profile){
     <div class="confirm-slot">
       <span class="cs-day">${esc(fechaLarga(r.fecha))}</span>
       <span class="cs-time num">${horaCorta(h.hora || "")}</span>
-      <span class="muted">${esTer ? "Terapia" : "Fortalecimiento"}${de ? " · " + esc(de.nombre || "") : ""}</span>
+      <span class="muted">${esTer ? "Ejercicios correctivos" : "Performance"}${de ? " · " + esc(de.nombre || "") : ""}</span>
     </div>
     <p><strong>¿Quieres tomarlo?</strong> ${esTer ? "Si dices que sí, queda reservado y se usa 1 sesión." : "Si dices que sí, queda reservado."} Si dices que no, se le ofrece al siguiente de la lista.</p>
     <div id="ofertaMsg" aria-live="polite"></div>
@@ -1457,7 +1457,7 @@ function bateriaMesHTML(n){
     </div>`;
 }
 
-/* Fortalecimiento sin reserva a esta hora: se pide ingreso a los coaches en turno y se espera su respuesta aquí mismo */
+/* Performance sin reserva a esta hora: se pide ingreso a los coaches en turno y se espera su respuesta aquí mismo */
 function esperarIngreso(res){
   const dlg = openDialog("Solicitando acceso", `
     <div class="checkin-res ingreso-espera">
@@ -1530,7 +1530,7 @@ async function procesarCheckin(codigo){
   }
   const otros = Array.isArray(res.otros) ? res.otros : [];
   const propio = res.propio !== false;
-  /* Fortalecimiento: al escanear ve su batería del mes llenándose */
+  /* Performance: al escanear ve su batería del mes llenándose */
   let bateria = "";
   if(esFort && propio){
     try{ bateria = bateriaMesHTML(await clasesDelMes(state.profile.id)); } catch(e){ console.error(e); }

@@ -18,7 +18,7 @@ let state = { session: null, profile: null, viewingAthleteId: null, athleteList:
    coach = master coach (administra todo: pagos, ajustes, equipo); coach_general (Lead coach) ve terapia y fortalecimiento sin nada de administración;
    coach_terapia y coach_fortalecimiento solo ven a los alumnos de su área.
    La base de datos aplica estas mismas reglas; aquí solo se ocultan las partes que cada uno no usa. */
-const ROLES_EQUIPO = { coach: "Master coach", coach_general: "Lead coach", coach_terapia: "Coach de terapia", coach_fortalecimiento: "Coach de fortalecimiento" };
+const ROLES_EQUIPO = { coach: "Master coach", coach_general: "Lead coach", coach_terapia: "Coach de ejercicios correctivos", coach_fortalecimiento: "Coach de performance" };
 function esEquipo(p = state.profile){ return !!p && Object.prototype.hasOwnProperty.call(ROLES_EQUIPO, p.role); }
 function esMaster(p = state.profile){ return !!p && p.role === "coach"; }
 function areaCoach(p = state.profile){
@@ -27,6 +27,7 @@ function areaCoach(p = state.profile){
 /* Secciones del panel según el rol, en el orden del menú */
 const SECCIONES_COACH = {
   hoy:         { t: "Hoy",      ico: "◉" },
+  alertas:     { t: "Alertas",  ico: "!" },
   bitacora:    { t: "Bitácora", ico: "✎" },
   agenda:      { t: "Horario",  ico: "◷" },
   rutinas:     { t: "Rutinas",  ico: "R" },
@@ -269,8 +270,6 @@ function setAuthTab(isLogin){
     card.innerHTML = `
       <form id="signupForm" novalidate>
         <div class="form-grid">
-          <p class="eyebrow form-section">Tu programa</p>
-          <div class="full">${categoriaPickerHTML("su_", null)}</div>
           <p class="eyebrow form-section">Tu cuenta</p>
           <div class="full"><label for="suNombre">Nombre completo<span class="req" aria-hidden="true">*</span></label><input type="text" id="suNombre" autocomplete="name" placeholder="Tu nombre" required></div>
           <div class="full"><label for="suEmail">Email<span class="req" aria-hidden="true">*</span></label><input type="email" id="suEmail" autocomplete="email" inputmode="email" placeholder="nombre@correo.com" required></div>
@@ -408,17 +407,15 @@ async function doSignup(){
     if(!nombre || !email || !pass || !pass2){ showMsg(msg, "error", "Completa tu nombre, email y contraseña."); return; }
     if(pass.length < 6){ showMsg(msg, "error", "La contraseña debe tener al menos 6 caracteres."); return; }
     if(pass !== pass2){ showMsg(msg, "error", "Las contraseñas no coinciden."); return; }
-    const categoria = categoriaElegida("su_");
-    if(!categoria){ showMsg(msg, "error", "Elige si vienes a terapia, a fortalecimiento o en transición."); return; }
-    const { payload: fichaPayload, falta } = registroDatos("su_", categoria);
+    /* El programa (ejercicios correctivos, performance o transición) ya no se elige al registrarse: lo asigna un master coach */
+    const { payload: fichaPayload, falta } = registroDatos("su_", null);
     if(falta){ showMsg(msg, "error", falta); return; }
     if(!document.getElementById("su_terminos").checked){ showMsg(msg, "error", "Para crear tu cuenta debes aceptar los términos y condiciones."); return; }
     fichaPayload.nombre = nombre;
-    fichaPayload.categoria = categoria;
     fichaPayload.acepto_terminos_at = new Date().toISOString();
     /* La cuenta se crea ya confirmada (sin correo de confirmación) y la app entra sola */
     const { error: regErr } = await sb.functions.invoke("registro", { body: {
-      email, password: pass, nombre, categoria, acepto_terminos: true,
+      email, password: pass, nombre, acepto_terminos: true,
       telefono: fichaPayload.telefono, fecha_nacimiento: fichaPayload.fecha_nacimiento, lesiones: fichaPayload.lesiones
     } });
     if(regErr){
@@ -705,7 +702,7 @@ const pideLesion = (cat)=> cat === "terapia" || cat === "transicion";
 const vacio = (x)=> x === null || x === undefined || String(x).trim() === "";
 function isProfileComplete(p){
   return FICHA_REQUIRED.every(k => !vacio(p[k]))
-    && !!p.categoria && !!p.acepto_terminos_at
+    && !!p.acepto_terminos_at
     && (!pideLesion(p.categoria) || !vacio(p.lesiones));
 }
 /* Si la ficha quedó incompleta pero la cuenta trae los datos del registro (confirmó el correo después), se copian solos */
@@ -716,7 +713,6 @@ async function completarDesdeRegistro(profile, user){
   if(vacio(profile.telefono) && !vacio(m.telefono)) parche.telefono = String(m.telefono).trim();
   if(vacio(profile.fecha_nacimiento) && /^\d{4}-\d{2}-\d{2}$/.test(m.fecha_nacimiento || "")) parche.fecha_nacimiento = m.fecha_nacimiento;
   if(vacio(profile.lesiones) && !vacio(m.lesiones)) parche.lesiones = String(m.lesiones).trim();
-  if(!profile.categoria && ["terapia", "fortalecimiento"].includes(m.categoria)) parche.categoria = m.categoria;
   if(!profile.acepto_terminos_at && m.acepto_terminos === "true") parche.acepto_terminos_at = new Date().toISOString();
   if(!Object.keys(parche).length) return profile;
   const { error } = await sb.from("profiles").update(parche).eq("id", profile.id);
@@ -783,7 +779,6 @@ function renderCompleteProfileGate(profile){
   `);
   document.getElementById("btnLogoutGate").onclick = doLogout;
   document.getElementById("gateCard").innerHTML = `<div class="form-grid">
-      ${profile.categoria ? "" : `<div class="full">${categoriaPickerHTML("g_", null)}</div>`}
       <div class="full"><label for="g_nombre">Nombre completo<span class="req" aria-hidden="true">*</span></label><input id="g_nombre" autocomplete="name" value="${esc(profile.nombre || "")}" required></div>
       ${registroCamposHTML(profile, "g_")}
       ${profile.acepto_terminos_at ? "" : terminosCheckHTML("g_")}
@@ -794,13 +789,10 @@ function renderCompleteProfileGate(profile){
   const btn = document.getElementById("btnSaveFichaGate");
   btn.onclick = ()=> withBusy(btn, "Guardando…", async ()=>{
     const msg = document.getElementById("gateMsg");
-    const cat = profile.categoria || categoriaElegida("g_");
-    if(!cat){ showMsg(msg, "error", "Elige si vienes a terapia, a fortalecimiento o en transición."); return; }
-    const { payload, falta } = registroDatos("g_", cat);
+    const { payload, falta } = registroDatos("g_", profile.categoria);
     payload.nombre = document.getElementById("g_nombre").value.trim();
     if(!payload.nombre){ showMsg(msg, "error", "Escribe tu nombre completo."); return; }
     if(falta){ showMsg(msg, "error", falta); return; }
-    if(!profile.categoria) payload.categoria = cat;
     if(!profile.acepto_terminos_at){
       if(!document.getElementById("g_terminos").checked){ showMsg(msg, "error", "Debes aceptar los términos y condiciones para continuar."); return; }
       payload.acepto_terminos_at = new Date().toISOString();
@@ -814,10 +806,25 @@ function renderCompleteProfileGate(profile){
   });
 }
 
+/* Botón «Atrás» de la barra superior: vuelve un paso (a la pantalla anterior). No sale en la pantalla de inicio. */
+function pintarAtras(){
+  const b = document.getElementById("btnAtras");
+  if(b) b.hidden = ["", "#", "#/", "#/inicio"].includes(location.hash);
+}
+window.addEventListener("hashchange", pintarAtras);
+document.addEventListener("click", (e)=>{
+  if(!e.target.closest || !e.target.closest("#btnAtras")) return;
+  const abierta = [...document.querySelectorAll(".overlay")].pop();
+  if(abierta){ const x = abierta.querySelector("[data-close]"); if(x){ x.click(); return; } }
+  if(history.length > 1) history.back(); else location.hash = esEquipo() ? "#/hoy" : "#/inicio";
+});
 function appbarHTML(tag){
+  setTimeout(pintarAtras, 0);
   return `
     <header class="appbar">
       <div class="appbar-inner">
+        <button type="button" class="icon-btn btn-atras" id="btnAtras" aria-label="Volver un paso atrás" title="Atrás" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Atrás</span></button>
         <a class="brand brand-link" href="${esEquipo() ? "#/hoy" : "#/inicio"}" data-recargar aria-label="Gymnika · actualizar la página">${LOGO_HTML}<span class="mark">GYMNIKA</span><span class="tag">${esc(tag)}</span></a>
         <div class="appbar-user">
           <div class="inbox-wrap">
@@ -838,7 +845,20 @@ function appbarHTML(tag){
     </header>`;
 }
 
+/* Cuenta nueva sin programa: lo asigna un master coach (ya no se elige al registrarse) */
+function renderSinPrograma(){
+  document.body.className = "";
+  app.innerHTML = `${appbarHTML("mi ficha")}<main class="athlete-main" id="athleteMain" tabindex="-1">
+    <div class="empty sin-programa"><p class="eyebrow">Tu cuenta está lista</p>
+      <h1>Falta que tu coach te asigne tu programa</h1>
+      <p>Un master coach de Gymnika te ubicará en <strong>Ejercicios correctivos</strong>, <strong>Performance</strong> o <strong>Transición</strong>. Apenas lo haga podrás reservar tus horarios desde aquí.</p>
+      <button type="button" class="btn-primary" id="btnVerPrograma" style="width:auto">Ya me lo asignaron · actualizar</button></div></main>`;
+  document.getElementById("btnLogout").onclick = doLogout;
+  document.getElementById("btnVerPrograma").onclick = ()=> bootAfterAuth();
+  initInbox();
+}
 async function renderAthleteHome(){
+  if(!state.profile.categoria && !state.profile.tutor_id){ renderSinPrograma(); return; }
   document.body.className = "";
   app.innerHTML = `${appbarHTML((CATEGORIAS[state.profile.categoria] || {}).nombre || "mi ficha")}<main class="athlete-main" id="athleteMain" tabindex="-1"></main>`;
   document.getElementById("btnLogout").onclick = doLogout;
@@ -1262,7 +1282,7 @@ function routeAthleteId(){
   return m ? decodeURIComponent(m[1]) : null;
 }
 function routeCoachSeccion(){
-  const m = location.hash.match(/^#\/(hoy|bitacora|agenda|rutinas|pagos|resumen|equipo|comunicados|ajustes|chat)\b/);
+  const m = location.hash.match(/^#\/(hoy|alertas|bitacora|agenda|rutinas|pagos|resumen|equipo|comunicados|ajustes|chat)\b/);
   return m ? m[1] : null;
 }
 /* Alertas del equipo (última semana de acceso en fortalecimiento, 2 o menos sesiones en terapia) */
@@ -1284,7 +1304,7 @@ function accesoOkTexto(uid){
   return `Acceso ${MESES_LARGOS[f.getMonth()]}${f.getFullYear() !== parseFecha(todayStr()).getFullYear() ? " " + f.getFullYear() : ""}`;
 }
 function alertaTexto(a){
-  /* Terapia: ya no tiene sesiones por agendar; valor = sesiones agendadas que le quedan por hacer */
+  /* Ejercicios correctivos: ya no tiene sesiones por agendar; valor = sesiones agendadas que le quedan por hacer */
   if(a.tipo === "deuda") return `−${a.valor} a crédito`;
   if(a.tipo === "sesiones") return a.valor <= 0 ? "Sin sesiones" : a.valor === 1 ? "Le queda 1 agendada" : `Le quedan ${a.valor} agendadas`;
   return a.valor <= 1 ? "Su acceso vence hoy" : `Última semana · vence en ${a.valor} días`;
@@ -1310,7 +1330,7 @@ async function renderCoachHome(){
   await refreshCoachAside();
   showCoachRoute();
   cargarTurno();
-  if(esMaster()) actualizarBadgePagos();
+  if(esMaster()){ actualizarBadgePagos(); revisarRenovaciones(); }
 }
 
 async function refreshCoachAside(){
@@ -1353,7 +1373,7 @@ async function refreshCoachAside(){
       </div>
     </div>`}
     <nav class="coach-nav n-${secciones.length}" aria-label="Secciones del coach">
-      ${secciones.map(k => `<a href="#/${k}" data-nav="${k}"><span class="cn-ico" aria-hidden="true">${SECCIONES_COACH[k].ico}</span>${SECCIONES_COACH[k].t}${k === "pagos" ? `<span class="cn-badge" id="navPagosBadge" hidden></span>` : k === "chat" ? `<span class="cn-badge" id="navChatBadge" hidden></span>` : k === "hoy" && state.alertas.length ? `<span class="cn-badge alerta" aria-label="${plural(state.alertas.length, "alerta", "alertas")}">${state.alertas.length}</span>` : ""}</a>`).join("")}
+      ${secciones.map(k => `<a href="#/${k}" data-nav="${k}"><span class="cn-ico" aria-hidden="true">${SECCIONES_COACH[k].ico}</span>${SECCIONES_COACH[k].t}${k === "pagos" ? `<span class="cn-badge" id="navPagosBadge" hidden></span>` : k === "chat" ? `<span class="cn-badge" id="navChatBadge" hidden></span>` : k === "alertas" && state.alertas.length ? `<span class="cn-badge alerta" aria-label="${plural(state.alertas.length, "alerta", "alertas")}">${state.alertas.length}</span>` : ""}</a>`).join("")}
     </nav>
     ${error ? `<div class="error" role="alert">${esc(errorES(error))}</div>` : ""}
     ${(solicitudesPend && solicitudesPend.length) ? `
@@ -1378,7 +1398,7 @@ async function refreshCoachAside(){
       <span class="count">${state.athleteList.length} ${area ? "de " + CATEGORIAS[area].nombre.toLowerCase() : "registrados"}</span>
     </div>
     ${area ? "" : `<div class="seg cat-filter" role="group" aria-label="Filtrar por programa">
-      ${[["", "Todos"], ["terapia", "Terapia"], ["fortalecimiento", "Fortalecimiento"]].map(([k, t]) => `<button type="button" aria-pressed="${(state.catFiltro || "") === k}" data-filtro="${k}">${t}<span class="num">${k ? state.athleteList.filter(a => catsDe(a.categoria).includes(k)).length : state.athleteList.length}</span></button>`).join("")}
+      ${[["", "Todos"], ["terapia", "Ejercicios correctivos"], ["fortalecimiento", "Performance"]].map(([k, t]) => `<button type="button" aria-pressed="${(state.catFiltro || "") === k}" data-filtro="${k}">${t}<span class="num">${k ? state.athleteList.filter(a => catsDe(a.categoria).includes(k)).length : state.athleteList.length}</span></button>`).join("")}
     </div>`}
     <label class="sr-only" for="searchAthlete">Buscar atleta</label>
     <input type="search" id="searchAthlete" placeholder="Buscar por nombre o deporte" value="${esc(state.search)}" autocomplete="off">
@@ -1478,6 +1498,7 @@ async function showCoachRoute(){
     main.innerHTML = `<div class="skel skel-line" style="width:120px"></div><div class="skel skel-block" style="margin-top:16px"></div>`;
     if(seccion === "pagos") await renderCoachPagos(main);
     else if(seccion === "hoy") await renderCoachHoy(main);
+    else if(seccion === "alertas") await renderCoachAlertas(main);
     else if(seccion === "bitacora") await renderCoachBitacora(main);
     else if(seccion === "agenda"){ agendaUI.semana = null; await renderCoachAgenda(main); }
     else if(seccion === "rutinas") renderCoachRutinas(main);
