@@ -492,7 +492,24 @@ async function doLogout(){
 
 /* ====================== MACROCICLO ====================== */
 const MACRO_START = new Date("2026-09-07T00:00:00");
-/* Fuente: Macrociclo Gymnika · Documento Master 2026-2027 (ciclo de 20 semanas que se repite) */
+/* Fuente: Macrociclo Gymnika · Documento Master 2026-2027.
+   El primer ciclo dura 20 semanas; desde el segundo (25 ene 2027) duran 21, porque la Fase 2 suma una semana.
+   "hasta" de MACRO_PHASES es el del primer ciclo; fasesDeCiclo() da el de cada ciclo. */
+const MACRO_CICLOS = [
+  { semanas: 20, hasta: [6, 8, 13, 16, 18, 20] },
+  { semanas: 21, hasta: [6, 9, 14, 17, 19, 21] }
+];
+function macroCiclo(n){ return MACRO_CICLOS[Math.min(Math.max(n, 1), MACRO_CICLOS.length) - 1]; }
+/* Semana absoluta (0 = primera semana del primer ciclo) -> ciclo, semana dentro del ciclo, total y semana absoluta en que empieza */
+function macroPos(abs){
+  let ciclo = 1, inicioAbs = 0;
+  while(abs >= inicioAbs + macroCiclo(ciclo).semanas){ inicioAbs += macroCiclo(ciclo).semanas; ciclo++; }
+  return { ciclo, semana: abs - inicioAbs + 1, total: macroCiclo(ciclo).semanas, inicioAbs };
+}
+function fasesDeCiclo(ciclo){
+  const hasta = macroCiclo(ciclo).hasta;
+  return MACRO_PHASES.map((p, i) => ({ ...p, hasta: hasta[i] }));
+}
 const MACRO_PHASES = [
   { hasta: 6, nombre: "Miofibrilar", num: "1" },
   { hasta: 8, nombre: "Sarcoplasmático", num: "2" },
@@ -516,35 +533,35 @@ const MACRO_PHASE_INFO = {
   },
   "Sarcoplasmático": {
     objetivo: "Capacidad de trabajo y densidad.",
-    que_es: "Capacidad de trabajo y tolerancia al volumen, con cargas moderadas, más repeticiones y descansos cortos.",
+    que_es: "Capacidad de trabajo y tolerancia al volumen: más repeticiones con cerca del 70 % de tu máximo en cada ejercicio y descansos cortos.",
     para_que: "Preparar al grupo para sostener trabajo denso antes de la fase de potencia.",
     caracteristicas: [
-      "3-4 series × 10-15 repeticiones, dejando 2-3 en reserva (RIR 2-3).",
+      "3-4 series × 10-12 repeticiones con cerca del 70 % del máximo.",
       "Descansos de 60-90 segundos.",
-      "Semana 7 de adaptación; semana 8 con una serie más.",
+      "El peso se mantiene; cada semana suben las series o las repeticiones.",
       "Se entrena por volumen y densidad."
     ]
   },
   "Fuerza Explosiva": {
     objetivo: "Convertir fuerza en velocidad.",
-    que_es: "Convertir la fuerza de la Fase 1 en velocidad, alternando en la misma sesión un ejercicio pesado y uno explosivo del mismo patrón.",
+    que_es: "Convertir la fuerza de la Fase 1 en velocidad con contraste francés: en cada patrón, un ejercicio pesado, uno isométrico, uno explosivo y uno asistido, uno tras otro.",
     para_que: "Combinar el trabajo pesado y el explosivo mejora la potencia más que cualquiera de los dos por separado.",
     caracteristicas: [
-      "Pares: pesado (3 repeticiones, RPE 8) → 60-90 segundos → explosivo (3-5 repeticiones a máxima velocidad).",
-      "2'30-3' de descanso entre pares.",
-      "Los saltos terminan en cajón o con aterrizaje estabilizado; máximo 25 saltos por sesión.",
+      "Contraste de 4 partes por patrón: pesado (3 repeticiones) → isométrico (10 segundos) → explosivo (3) → asistido con banda (3).",
+      "3 a 4 rondas, con 2'30-3' de descanso entre rondas.",
+      "Máximo 25 saltos por sesión.",
       "La serie se corta si la velocidad cae a simple vista."
     ]
   },
   "Pliometría extensiva": {
     objetivo: "Tolerancia del tejido al impacto.",
-    que_es: "Muchos contactos con el suelo de baja intensidad.",
+    que_es: "Muchos contactos con el suelo de baja intensidad: rebotes, cambios de dirección y agilidad.",
     para_que: "Preparar el tejido para el impacto antes de la pliometría intensiva.",
     caracteristicas: [
       "60-100 contactos de baja intensidad por sesión, subiendo semana a semana.",
-      "La fuerza se mantiene con 2-3 series × 3 a RPE 7-8.",
+      "La fuerza se mantiene con 2 series × 3 a cerca del 80 % del máximo.",
       "La pliometría va al inicio de la sesión, con el cuerpo fresco.",
-      "Al final de la semana 16 el coach evalúa los criterios de ingreso a la intensiva."
+      "Al final de la fase el coach evalúa los criterios de ingreso a la intensiva."
     ]
   },
   "Pliometría intensiva": {
@@ -563,8 +580,8 @@ const MACRO_PHASE_INFO = {
     que_es: "Las dos últimas semanas del ciclo: pruebas, reclasificación y transición al próximo ciclo.",
     para_que: "Medir lo ganado, reclasificar aptos y no aptos por patrón y llegar recuperados a la semana 1 del próximo ciclo.",
     caracteristicas: [
-      "Semana 19: pruebas (saltos primero, fuerza después) y el resto de la sesión a RPE 6.",
-      "Semana 20: transición con 2 rutinas R4 y técnica de los principales de la Fase 1 a RPE 5-6.",
+      "Penúltima semana: pruebas (saltos primero, fuerza después) y el resto de la sesión a RPE 6.",
+      "Última semana: transición con rutinas de descarga y técnica de los principales de la Fase 1 a RPE 5-6.",
       "Se fijan las cargas de referencia para la semana 1 del próximo ciclo."
     ]
   }
@@ -585,12 +602,13 @@ function fmtDia(d, conAnio = true){
 }
 /* Fechas de una fase dentro del ciclo actual */
 function rangoFase(nombre){
-  const i = MACRO_PHASES.findIndex(p => p.nombre === nombre);
-  if(i < 0) return null;
-  const desde = i === 0 ? 1 : MACRO_PHASES[i-1].hasta + 1;
-  const hasta = MACRO_PHASES[i].hasta;
   const est = macrocicloEstado();
-  const base = (est.antes ? 0 : est.ciclo - 1) * 140;
+  const fases = fasesDeCiclo(est.ciclo);
+  const i = fases.findIndex(p => p.nombre === nombre);
+  if(i < 0) return null;
+  const desde = i === 0 ? 1 : fases[i-1].hasta + 1;
+  const hasta = fases[i].hasta;
+  const base = est.inicioAbs * 7;
   return {
     desde, hasta,
     inicio: sumarDias(MACRO_START, base + (desde - 1) * 7),
@@ -618,28 +636,29 @@ function openPhaseInfo(faseName){
 function macrocicloEstado(){
   const now = new Date();
   const diffDias = Math.floor((now - MACRO_START) / 86400000);
-  if(diffDias < 0) return { antes: true, semana: 0, ciclo: 1, fase: null };
-  const semanaAbs = Math.floor(diffDias / 7);
-  const semana = (semanaAbs % 20) + 1;
+  if(diffDias < 0) return { antes: true, semana: 0, ciclo: 1, fase: null, total: macroCiclo(1).semanas, inicioAbs: 0 };
+  const pos = macroPos(Math.floor(diffDias / 7));
   return {
     antes: false,
-    semana,
-    ciclo: Math.floor(semanaAbs / 20) + 1,
-    fase: MACRO_PHASES.find(p => semana <= p.hasta)?.nombre || null
+    semana: pos.semana,
+    ciclo: pos.ciclo,
+    total: pos.total,
+    inicioAbs: pos.inicioAbs,
+    fase: fasesDeCiclo(pos.ciclo).find(p => pos.semana <= p.hasta)?.nombre || null
   };
 }
 /* "Macrociclo 2026-2027": años del ciclo en curso */
 function etiquetaCiclo(est){
-  const ini = sumarDias(MACRO_START, (est.antes ? 0 : est.ciclo - 1) * 140);
-  const fin = sumarDias(ini, 139);
+  const ini = sumarDias(MACRO_START, est.inicioAbs * 7);
+  const fin = sumarDias(ini, est.total * 7 - 1);
   return "Macrociclo " + ini.getFullYear() + (fin.getFullYear() !== ini.getFullYear() ? "-" + fin.getFullYear() : "");
 }
 function semanaDeFecha(fechaStr){
   const d = parseFecha(fechaStr); if(!d) return null;
   const diff = Math.floor((d - MACRO_START) / 86400000);
   if(diff < 0) return null;
-  const abs = Math.floor(diff / 7);
-  return { semana: (abs % 20) + 1, ciclo: Math.floor(abs / 20) + 1 };
+  const pos = macroPos(Math.floor(diff / 7));
+  return { semana: pos.semana, ciclo: pos.ciclo };
 }
 function renderMacro(eventos, animate){
   const box = document.getElementById("macroCard");
@@ -651,7 +670,7 @@ function renderMacro(eventos, animate){
     if(s && s.ciclo === est.ciclo) (comps[s.semana] = comps[s.semana] || []).push(e);
   });
   let desde = 1;
-  const grupos = MACRO_PHASES.map(p=>{
+  const grupos = fasesDeCiclo(est.ciclo).map(p=>{
     const semanas = [];
     for(let w = desde; w <= p.hasta; w++) semanas.push(w);
     const rango = desde === p.hasta ? `${desde}` : `${desde}–${p.hasta}`;
@@ -684,7 +703,7 @@ function renderMacro(eventos, animate){
         <p class="eyebrow">${esc(etiquetaCiclo(est))}</p>
         <h2 class="macro-title">${est.antes
           ? `Empieza el ${inicio}`
-          : `Semana <span class="num">${est.semana}</span><span class="of"> de 20</span>`}</h2>
+          : `Semana <span class="num">${est.semana}</span><span class="of"> de ${est.total}</span>`}</h2>
       </div>
       ${est.fase ? `<button type="button" class="phase-chip" data-fase="${esc(est.fase)}">Fase actual: <strong>${esc(est.fase)}</strong><span aria-hidden="true">→</span></button>` : ""}
     </div>
@@ -1376,7 +1395,7 @@ async function refreshCoachAside(){
     <div class="aside-week">
       <span class="week-num num">${est.antes ? "—" : est.semana}</span>
       <div>
-        <div style="font-weight:700">${est.antes ? "El macrociclo aún no comienza" : "Semana " + est.semana + " de 20 del macrociclo"}</div>
+        <div style="font-weight:700">${est.antes ? "El macrociclo aún no comienza" : "Semana " + est.semana + " de " + est.total + " del macrociclo"}</div>
         <div class="muted">${est.fase ? "Fase: " + esc(est.fase) : ""}${est.ciclo > 1 ? " · Ciclo " + est.ciclo : ""}</div>
       </div>
     </div>`}

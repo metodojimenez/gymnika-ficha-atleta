@@ -2,9 +2,19 @@
    Fuente: Macrociclo Gymnika · Documento Master 2026-2027.
    Vista general para el equipo: qué rutinas R1-R5 tocan en la semana del macrociclo, con su dosis.
    R1, R2 y R3 son el 1.º, 2.º y 3.º día de la semana de cada persona; R4 y R5 se reparten según
-   cuántos días viene (tabla "Reparto según los días de asistencia"). */
+   cuántos días viene (tabla "Reparto según los días de asistencia").
+   Desde el 7 dic 2026 rige la nueva programación (más abajo, "NUEVA PROGRAMACIÓN"); las semanas anteriores
+   conservan la de antes (RUTINAS_V1, SESIONES, BLOQUES_R4...). */
 
 const RUTINAS = {
+  R1: { titulo: "Empuje: sentadilla + press" },
+  R2: { titulo: "Arrastre: bisagra + jalón" },
+  R3: { titulo: "Rotación y anti-rotación" },
+  R4: { titulo: "La contraria a la fase" },
+  R5: { titulo: "Descarga: rotaciones, equilibrio y respiración" }
+};
+/* Títulos de la programación anterior (hasta la semana 13 del primer ciclo) */
+const RUTINAS_V1 = {
   R1: { titulo: "Empuje inferior (sentadilla) + jalón superior" },
   R2: { titulo: "Bisagra + empuje superior" },
   R3: { titulo: "Empuje y arrastre con trineo + unilateral + resistir rotación" },
@@ -254,6 +264,286 @@ const BLOQUES_R5 = [
   ["Compensación", "5'", "Menú Gymnika", "3-4 ejercicios"]
 ];
 
+/* ====================== NUEVA PROGRAMACIÓN ======================
+   Rige desde el lunes 7 dic 2026 (semana 14 del primer ciclo) y en los ciclos siguientes.
+   Semana del programa (p, 1 a 21): 1-6 Fase 1 · 7-9 Fase 2 · 10-14 Fase 3 · 15-17 pliometría extensiva ·
+   18-19 intensiva · 20 pruebas · 21 transición. El primer ciclo (20 semanas) entra en p = semana + 1.
+   R1 (empuje) y R2 (arrastre) siguen el enfoque de la fase; R3 es rotación y anti-rotación con el mismo enfoque;
+   R4 es la contraria a la fase; R5 es de descarga.
+   En R1-R3 hay dos principales fijos por fase (los que se prueban) y un principal que cambia cada semana. */
+const NUEVA_DESDE = "2026-12-07";
+const NUEVA_DESDE_ABS = 13;
+function faseP(p){ return p <= 6 ? "F1" : p <= 9 ? "F2" : p <= 14 ? "F3" : p <= 17 ? "F4a" : p <= 19 ? "F4b" : "C"; }
+
+/* Semanas de descarga (6 y 21): prioridad a 2 rutinas R5; "r" = reducida */
+const REPARTO_DESCARGA_NUEVA = {
+  3: ["R5", "R1r", "R5"],
+  4: ["R5", "R1r", "R5", "R2r"], 5: ["R5", "R1r", "R5", "R2r", "R3r"]
+};
+
+/* Fijos: [nombre, claves, regresión] */
+const FIJOS = {
+  R1: [["Sentadilla frontal", "Codos altos, tronco vertical, rodilla sigue al pie", "Goblet squat"],
+       ["Press landmine a 1 brazo", "Glúteo de la rodilla apoyada activo, sin arquear", "Press landmine 2 manos"]],
+  R2: [["Peso muerto con barra", "Barra pegada, columna neutra, empujar el piso", "PM con KB"],
+       ["Dominada lastrada", "Escápulas abajo antes de tirar, sin balanceo", "Dominada con banda"]],
+  R3: [["Chop de pie con banda fuerte", "Giro desde el tronco, brazos largos, control al volver", "Chop semi-arrodillado con banda"],
+       ["Marcha suitcase pesada", "Hombros nivelados, paso normal", "Marcha suitcase con carga ligera"]],
+  R3F2: [["Zancada inversa con rotación y med ball", "Rodilla trasera cerca del piso, gira hacia la pierna de adelante", "Split squat estático con rotación, sin carga"],
+         ["Renegade row", "Pies separados, cadera sin girar", "Desde rodillas"]]
+};
+/* Dosis de los fijos por semana del programa: [series, reps, intensidad] */
+const DOSIS_FIJOS = {
+  1: ["3", "5", "RPE 7 (~79 %)"], 2: ["4", "5", "RPE 7,5 (~80 %)"], 3: ["4", "4-5", "RPE 8 (~83 %)"],
+  4: ["4", "4", "RPE 8,5 (~85 %)"], 5: ["4", "3", "RPE 9 (~89 %) · prueba 3-5 RM"], 6: ["2", "3-4", "Descarga: RPE 6-7"],
+  7: ["3", "10", "70 % del 1RM estimado en la semana 5"], 8: ["4", "10", "70 %, mismo peso"], 9: ["4", "12", "70 %, mismo peso"]
+};
+const DOSIS_FIJOS_R3 = {
+  1: ["3", "6", "RPE 7"], 2: ["4", "6", "Más carga"], 3: ["4", "5", "Más carga"], 4: ["4", "5", "Más carga"],
+  5: ["4", "4", "Carga pico"], 6: ["2", "5", "Descarga: ligero"],
+  7: ["3", "10", "3 en reserva"], 8: ["4", "10", "3 en reserva"], 9: ["4", "12", "3 en reserva"]
+};
+/* Fase 2: el peso muerto lleva menos repeticiones y la dominada se hace con banda o en jalón */
+const REPS_PM_F2 = { 7: "8", 8: "8", 9: "10" };
+/* Principal que cambia: una sola cosa por semana (posición de la carga, apoyo o rango) */
+const VARIABLE = {
+  R1: {
+    F1: { t: "Familia búlgara", s: "3", r: "6 por lado", i: "2 en reserva", d: "90''",
+      xs: ["Split squat con 2 mancuernas", "Búlgara con 2 mancuernas", "Búlgara con pesa en una mano (lado contrario)", "Búlgara con KB en rack de un lado", "Búlgara con 2 mancuernas, más pesada que en la semana 2", "Split squat ligero"] },
+    F2: { t: "Familia zancada", s: "3", r: "10 por lado", i: "2-3 en reserva", d: "60''",
+      xs: ["Zancada inversa con 2 mancuernas", "Zancada inversa con pesa en una mano", "Zancada inversa con KB en rack de un lado"] }
+  },
+  R2: {
+    F1: { t: "Familia peso muerto rumano a 1 pierna", s: "3", r: "6 por lado", i: "2 en reserva", d: "90''",
+      xs: ["PMR en postura escalonada con 2 mancuernas", "PMR a 1 pierna, una mano apoyada y KB en la otra", "PMR a 1 pierna con KB en la mano contraria, sin apoyo", "PMR a 1 pierna con KB en la mano del mismo lado", "PMR a 1 pierna con 2 KB", "PMR en postura escalonada, ligero"] },
+    F2: { t: "Familia hip thrust a 1 pierna", s: "3", r: "12 por lado", i: "2-3 en reserva", d: "60''",
+      xs: ["Hip thrust a 1 pierna", "Hip thrust a 1 pierna con pausa de 2'' arriba", "Hip thrust a 1 pierna con carga sobre la cadera"] }
+  },
+  R3: {
+    F1: { t: "Familia Pallof", s: "3", r: "8 por lado", i: "Control lento", d: "60''",
+      xs: ["Pallof semi-arrodillado con pausa de 3''", "Pallof de pie, pies paralelos", "Pallof en zancada estática con pausa de 3''", "Pallof con elevación sobre la cabeza", "Pallof en zancada con banda más fuerte", "Pallof de pie ligero"] },
+    F2: { t: "Familia plancha lateral", s: "3", r: "30'' por lado", i: "Sin llegar al fallo", d: "45''",
+      xs: ["Plancha lateral en antebrazo", "Plancha lateral con elevación de pierna", "Plancha lateral con remo de banda"] }
+  }
+};
+/* Fase 3: contraste francés por patrón: pesado → isométrico → explosivo → asistido (anti-rotación va en 3 partes) */
+const CONTRASTE_NUEVO = {
+  R1: [
+    { patron: "Sentadilla", partes: ["Sentadilla frontal pesada · 3 reps", "Sentadilla isométrica · 10''", "Squat jump · 3", "Squat jump asistido con banda · 3"] },
+    { patron: "Empuje", partes: ["Press landmine pesado · 3 por lado", "Press isométrico contra tope · 10''", "Push-up con despegue · 3", "Push-up con despegue asistido con banda · 3"] }
+  ],
+  R2: [
+    { patron: "Bisagra", partes: ["Peso muerto pesado · 3 reps", "Tirón isométrico contra barra fija · 10''", "Salto horizontal · 3", "Salto horizontal asistido con banda · 3"] },
+    { patron: "Jalón", partes: ["Dominada lastrada · 3 reps", "Dominada isométrica (sostener arriba) · 10''", "Dominada explosiva sin lastre · 3", "Dominada explosiva asistida con banda · 3"] }
+  ],
+  R3: [
+    { patron: "Rotación", partes: ["Chop pesado · 3 por lado", "Chop isométrico a mitad del recorrido · 10''", "Lanzamiento rotacional de med ball · 3 por lado", "Lanzamiento con balón más liviano · 3 por lado"] },
+    { patron: "Anti-rotación", partes: ["Pallof press pesado · 3 por lado", "Pallof isométrico · 10''", "Pallof explosivo · 3 por lado"] }
+  ]
+};
+/* [rondas, intensidad del pesado, qué cambia] */
+const CONTRASTE_SEMANA = {
+  10: ["3", "RPE 7,5", "técnica del contraste"], 11: ["4", "RPE 8", "una ronda más"], 12: ["4", "RPE 8-8,5", "más carga en el pesado"],
+  13: ["4", "RPE 8,5", "carga ligera en el explosivo (chaleco o mancuernas)"], 14: ["3", "RPE 8", "consolidación, sin carga extra en el explosivo"]
+};
+/* Fase 4: R1 vertical y lateral + empuje de brazos · R2 horizontal y lineal + jalón · R3 rotación reactiva y giros */
+const PLIO_NUEVA = {
+  R1: {
+    15: ["Pogos en el sitio", "Saltos laterales sobre línea", "Push-up pliométrico a cajón"],
+    16: ["Pogos avanzando y retrocediendo", "Saltos laterales con frenado de 2''", "Minivallas continuas"],
+    17: ["Minivallas con cambio de dirección lateral", "Skater continuo", "Desplazamiento lateral 5 m con frenado"],
+    18: ["Drop jump", "Skater reactivo", "Drop push-up"],
+    19: ["Drop jump con salto lateral al caer", "Vallas continuas", "Corte a 45° tras 5 m"]
+  },
+  R2: {
+    15: ["Saltos de tobillo adelante y atrás", "Salto horizontal estabilizado", "Slam de med ball"],
+    16: ["Skips largos", "Salto horizontal doble", "Aceleración 5 m con frenado"],
+    17: ["Bounds alternos suaves", "Ida y vuelta 5-5 m con giro de 180°", "Slam con desplazamiento"],
+    18: ["Bounds alternos", "Ida y vuelta 5-10-5", "Slam de med ball"],
+    19: ["Bounds en zigzag", "Salida a la señal del coach", "Slam de med ball"]
+  },
+  R3: {
+    15: ["Lanzamiento rotacional con rebote y recepción continua", "Saltos con giro de 90° estabilizados", "Pallof con salida rápida"],
+    16: ["Lanzamiento rotacional con paso previo", "Saltos con giro de 90° continuos", "Desplazamiento lateral cruzando piernas"],
+    17: ["Lanzamiento rotacional alternando lados", "Saltos con giro de 180° estabilizados", "Zigzag entre conos"],
+    18: ["Skater reactivo con giro", "Lanzamiento rotacional máximo con paso", "Corte y giro de 180° tras 5 m"],
+    19: ["Salto lateral sobre valla con giro de 90°", "Lanzamiento reactivo (recibe y devuelve)", "Giro a la señal del coach"]
+  }
+};
+function contactosP(base, p){
+  if(p === 15) return "60 contactos";
+  if(p === 16) return "80 contactos";
+  if(p === 17) return "100 contactos · evaluación de criterios";
+  if(base === "R2") return "50-60 contactos";
+  return p === 18 ? "30-40 contactos" + (base === "R1" ? ", cajón de 30 cm" : "") : "40-50 contactos" + (base === "R1" ? ", cajón hasta 45 cm" : "");
+}
+const PRUEBAS_RUTINA = {
+  R1: ["Salto vertical con alcance en pared (3 intentos, el mejor)", "3-5 RM estimado de sentadilla frontal y press landmine", "Push-up máximas con técnica"],
+  R2: ["Salto horizontal con aterrizaje estabilizado (3 intentos)", "3-5 RM estimado de peso muerto", "Dominadas máximas"],
+  R3: ["Rondas del crusher estándar en 5'"]
+};
+/* Resumen de la semana: [qué toca, "Igual", qué cambia] (misma forma que DOSIS_SEMANA) */
+const DOSIS_NUEVA = {
+  1: ["Fijos 3 × 5 a RPE 7 (~79 %)", "Igual", "Cargas de referencia y técnica"],
+  2: ["Fijos 4 × 5 a RPE 7,5 (~80 %)", "Igual", "+1 serie"],
+  3: ["Fijos 4 × 4-5 a RPE 8 (~83 %)", "Igual", "+carga"],
+  4: ["Fijos 4 × 4 a RPE 8,5 (~85 %)", "Igual", "+carga"],
+  5: ["Fijos 4 × 3 a RPE 9 (~89 %): pico", "Igual", "+carga; prueba de 3-5 RM"],
+  6: ["Descarga: fijos 2 × 3-4 a RPE 6-7 y dos rutinas R5", "Igual", "Volumen reducido antes de la Fase 2"],
+  7: ["Fijos 3 × 10 al 70 % del 1RM estimado en la semana 5", "Igual", "Inicio del volumen"],
+  8: ["Fijos 4 × 10 al 70 %", "Igual", "+1 serie, mismo peso"],
+  9: ["Fijos 4 × 12 al 70 %", "Igual", "+repeticiones, mismo peso"],
+  10: ["Contraste: 3 rondas, pesado a RPE 7,5", "Igual", "Técnica del contraste"],
+  11: ["Contraste: 4 rondas, pesado a RPE 8", "Igual", "+1 ronda"],
+  12: ["Contraste: 4 rondas, pesado a RPE 8-8,5", "Igual", "+carga en el pesado"],
+  13: ["Contraste: 4 rondas, pesado a RPE 8,5", "Igual", "+carga ligera en el explosivo"],
+  14: ["Contraste: 3 rondas, pesado a RPE 8", "Igual", "Consolidación y pruebas de salto"],
+  15: ["Pliometría extensiva: 60 contactos · mantenimiento 2 × 3 al ~80 %", "Igual", "Inicio de la extensiva"],
+  16: ["Pliometría extensiva: 80 contactos · mantenimiento 2 × 3 al ~80 %", "Igual", "+contactos"],
+  17: ["Pliometría extensiva: 100 contactos · evaluación de criterios", "Igual", "+contactos"],
+  18: ["Intensiva en R1 y R3: 30-40 contactos, cajón de 30 cm · R2 sigue en extensiva (50-60)", "Igual", "Cambio a alta intensidad"],
+  19: ["Intensiva en R1 y R3: 40-50 contactos, cajón hasta 45 cm · R2 sigue en extensiva (50-60)", "Igual", "+contactos y altura"],
+  20: ["Pruebas: saltos primero, fuerza después; el resto de la sesión a RPE 6", "Igual", "Registrar todo y reclasificar por patrón"],
+  21: ["Transición: dos rutinas R5 y técnica de los fijos de la Fase 1 a RPE 5-6", "Igual", "Fijar cargas de referencia de la semana 1"]
+};
+const PRUEBAS_NUEVA = [
+  { sem: [5, 20], txt: "3-5 RM estimado en sentadilla frontal, peso muerto, dominada y press landmine" },
+  { sem: [14, 20], txt: "Salto vertical con alcance en pared (3 intentos, el mejor)" },
+  { sem: [14, 20], txt: "Salto horizontal con aterrizaje estabilizado (3 intentos)" }
+];
+/* Bloques de R4 y R5 en la nueva programación (el número de bloque no cambia de una fase a otra) */
+const TITULOS_R4_NUEVA = ["Contraste de 3 partes", "Circuito explosivo", "Fuerza máxima sin progresión"];
+const TITULOS_R5_NUEVA = ["Respiración", "Rotaciones Gymnika", "Pliometría extensiva", "Equilibrio", "Coordinación", "Respiración final"];
+const PESADO_R4 = { "Sentadilla": "Sentadilla frontal", "Jalón": "Dominada sin lastre o con banda", "Bisagra": "Peso muerto", "Empuje": "Press landmine" };
+const CIRCUITO_R4 = ["KB swing × 8", "Slam de med ball × 5", "Salto a cajón × 3", "Lanzamiento rotacional × 4 por lado"];
+const EQUILIBRIO_R5 = ["A 1 pie en el piso (marcha estática, air plane)", "A 1 pie en bosu", "A 1 pie atrapando una pelota"];
+const CONTACTOS_R5 = { 10: 40, 11: 50, 12: 60, 13: 60, 14: 40 };
+
+/* Bloque con ejercicios para elegir y número de bloque fijo (R4 y R5 nuevas) */
+function bloqueNumHTML(num, titulo, dosis, items, meta, extra){
+  return `<li class="rt-bloque" data-bloque="${num}"><div class="rt-ej-top"><span class="rt-ej-n">${esc(titulo)}<span class="rt-cuenta" hidden></span></span><span class="rt-ej-dosis num">${esc(dosis)}</span></div>
+    ${chipsSel(num, items)}${extra || ""}<p class="rt-ej-meta"><span>${esc(meta)}</span></p></li>`;
+}
+function fijosDe(base, fase){ return base === "R3" && fase === "F2" ? FIJOS.R3F2 : FIJOS[base]; }
+/* Fijos de la semana como ejercicios con su dosis */
+function fijosSemana(base, p){
+  const fase = faseP(p);
+  const d = (base === "R3" ? DOSIS_FIJOS_R3 : DOSIS_FIJOS)[p];
+  const descanso = fase === "F2" ? "60-90''" : base === "R3" ? "90''" : "2'30-3'";
+  return fijosDe(base, fase).map(([n, c, g], k) => {
+    let nombre = n, reps = d[1], inten = d[2];
+    if(base === "R3") reps = fase === "F1" && k === 1 ? "20 m por lado" : d[1] + " por lado";
+    if(base === "R1" && k === 1) reps = d[1] + " por lado";
+    if(base === "R2" && fase === "F2"){
+      if(k === 0){ reps = REPS_PM_F2[p]; inten = "70 % · reiniciando en el piso"; }
+      else { nombre = "Dominada con banda o en jalón"; inten = "70 %"; }
+    }
+    return e(nombre, d[0], reps, inten, descanso, c, g, 1);
+  });
+}
+function variableSemana(base, p){
+  const fase = faseP(p);
+  const v = VARIABLE[base][fase];
+  const k = fase === "F1" ? p - 1 : p - 7;
+  return { v, ej: e(v.xs[k], p === 6 ? "2" : v.s, v.r, p === 6 ? "Ligero" : v.i, v.d, "Cambia una sola cosa respecto de la semana anterior", "La versión de la semana anterior", 1) };
+}
+function contrasteNuevoHTML(base, p){
+  const [rondas, rpe, cambio] = CONTRASTE_SEMANA[p];
+  const txtCambio = p === 13 && base === "R3" ? "balón 1-2 kg más pesado en el lanzamiento"
+    : p === 14 && base !== "R3" ? cambio + " · prueba de salto " + (base === "R1" ? "vertical" : "horizontal") : cambio;
+  return `<p><strong>${rondas} rondas</strong> · pesado a ${esc(rpe)} · 2'30-3' de descanso entre rondas. <strong>Esta semana:</strong> ${esc(txtCambio)}.</p>
+    <p class="muted">Las partes van una tras otra: pesado → isométrico → explosivo → asistido con banda a favor del movimiento.</p>
+    <ol class="rt-lista">${CONTRASTE_NUEVO[base].map(c => `<li class="rt-ej principal"${selAttr(3, "Contraste · " + c.patron)}><div class="rt-ej-top"><span class="rt-ej-n"><span class="rt-star" aria-label="Principal">★</span> Contraste · ${esc(c.patron)}</span>
+          <span class="rt-ej-dosis num">${rondas} rondas</span></div>
+        <ol class="rt-contraste">${c.partes.map(t => `<li>${esc(t)}</li>`).join("")}</ol>
+        ${c.partes.length === 3 ? `<p class="rt-ej-claves">Contraste de 3 partes: al resistir un giro no hay versión asistida.</p>` : ""}</li>`).join("")}</ol>`;
+}
+function contenidoR4Nueva(p){
+  const fase = faseP(p);
+  if(p === 6 || p >= 20) return `<p class="rt-nota">Esta semana no se hace R4: la reemplaza R5 (descarga).</p>`;
+  if(fase === "F1" || fase === "F2"){
+    const patrones = p % 2 === 1 ? ["Sentadilla", "Jalón"] : ["Bisagra", "Empuje"];
+    const todos = [...CONTRASTE_NUEVO.R1, ...CONTRASTE_NUEVO.R2];
+    const detalle = patrones.map(pt => {
+      const c = todos.find(x => x.patron === pt);
+      return `<p class="rt-grupo">${esc(pt)}</p><ol class="rt-contraste"><li>${esc(PESADO_R4[pt])} al ~65-70 % · 3 reps a máxima velocidad</li><li>${esc(c.partes[1])}</li><li>${esc(c.partes[2])}</li></ol>`;
+    }).join("");
+    return `
+      <p class="rt-nota">Fuerza explosiva a menor intensidad que en la Fase 3. Máximo 20 saltos por sesión. La serie se corta si la velocidad cae.</p>
+      <ol class="rt-lista">
+        ${bloqueNumHTML(1, TITULOS_R4_NUEVA[0], "3 rondas", patrones.map(pt => "Contraste · " + pt), "Sin la parte asistida. Semanas impares: sentadilla + jalón; semanas pares: bisagra + empuje.", detalle)}
+        ${bloqueNumHTML(2, TITULOS_R4_NUEVA[1], "3 vueltas", CIRCUITO_R4, "Descanso completo entre vueltas.")}
+      </ol>`;
+  }
+  return `
+    <p class="rt-nota">Fuerza máxima sin progresión: pocas repeticiones, lejos del fallo. Sin crusher.</p>
+    <ol class="rt-lista">
+      ${bloqueNumHTML(3, TITULOS_R4_NUEVA[2], "3 × 3 al ~80 % del 1RM", [...FIJOS.R1, ...FIJOS.R2].map(x => x[0]), "Descanso 2-3'. Mismo peso todas las semanas: no se sube la carga.")}
+    </ol>`;
+}
+function contenidoR5Nueva(p){
+  const contactos = CONTACTOS_R5[p];
+  return `
+    <p class="rt-nota">Descarga: sin principales pesados ni crusher.${p === 6 || p === 21 ? " Semana de descarga: va dos veces." : ""}${contactos ? " En la Fase 3 suma pliometría extensiva, antes del equilibrio." : ""}</p>
+    <ol class="rt-lista">
+      ${bloqueNumHTML(1, TITULOS_R5_NUEVA[0], "5'", ["Cucarachas y variantes"], "2 × 5 respiraciones")}
+      ${bloqueNumHTML(2, TITULOS_R5_NUEVA[1], "10'", ROTACIONES_CADERA, "Elige 3 por semana, rotando · 8 por lado")}
+      ${contactos ? bloqueNumHTML(3, TITULOS_R5_NUEVA[2], "10'", ["Pogos", "Saltos de tobillo sobre línea", "Minivallas"], contactos + " contactos de baja intensidad") : ""}
+      ${bloqueNumHTML(4, TITULOS_R5_NUEVA[3], "12'", [EQUILIBRIO_R5[(p - 1) % 3]], "3 × 20-30'' por lado · cada semana sube un paso: piso → bosu → atrapando una pelota")}
+      ${bloqueNumHTML(5, TITULOS_R5_NUEVA[4], "10'", ["Pelotas en equilibrio coordinando brazos y piernas", "Patadas laterales"], "Series de 20-40'', sin llegar a la fatiga")}
+      ${bloqueNumHTML(6, TITULOS_R5_NUEVA[5], "3'", ["Salida suave"], "2-3'")}
+    </ol>`;
+}
+/* Contenido de una rutina de la nueva programación para la semana p del programa */
+function contenidoNueva(base, p){
+  if(base === "R4") return contenidoR4Nueva(p);
+  if(base === "R5") return contenidoR5Nueva(p);
+  const fase = faseP(p);
+  const fBase = fase === "F4a" || fase === "F4b" ? "F4" : fase;
+  const lista = (xs, b = 3)=> `<ul class="rt-lista">${xs.map(x => ejercicioHTML(x, b)).join("")}</ul>`;
+  const sub = (t)=> `<p class="rt-sub">${t}</p>`;
+  const nombresFijos = FIJOS[base].map(x => x[0].toLowerCase()).join(" + ");
+  const notas = [];
+  let principales = "";
+  if(fase === "F1" || fase === "F2"){
+    const { v, ej } = variableSemana(base, p);
+    principales = sub("Fijos de la fase") + lista(fijosSemana(base, p))
+      + sub(`Principal que cambia esta semana · ${esc(v.t)}`) + lista([ej]);
+    if(fase === "F1") notas.push(p === 6 ? "Descarga: mismos fijos con menos series, a RPE 6-7 y sin crusher." : "Nadie trabaja al fallo en esta fase. La carga de los fijos sube cada semana.");
+    else notas.push("El peso se mantiene en el 70 %; cada semana suben las series o las repeticiones.");
+  } else if(fase === "F3"){
+    principales = contrasteNuevoHTML(base, p);
+    notas.push("Máximo 25 saltos por sesión. La serie se corta si la velocidad cae a simple vista.");
+  } else if(fBase === "F4"){
+    const intensiva = fase === "F4b" && base !== "R2";
+    principales = sub(`Pliometría ${intensiva ? "intensiva" : "extensiva"} (con el cuerpo fresco) · ${esc(contactosP(base, p))}`) + chipsSel(3, PLIO_NUEVA[base][p])
+      + sub("Mantenimiento de fuerza") + lista([e("Mantenimiento: " + nombresFijos, "2", "3", "~80 % del 1RM", "2'", "Mismo peso todas las semanas", "", 1)]);
+    if(intensiva) notas.push("Intensiva solo para quien cumple los criterios de ingreso; quien no, sigue en extensiva (50-60 contactos) con progresión de complejidad.");
+    if(fase === "F4b" && base === "R2") notas.push("La pliometría intensiva va solo en R1 y R3, con al menos 48 h entre ellas.");
+    notas.push("Si el contacto con el suelo se alarga o el aterrizaje se vuelve ruidoso, termina la serie. Dolor >2/10 en articulaciones de carga: vuelve a la extensiva esa semana.");
+  } else if(p === 20){
+    principales = sub("Pruebas") + `<ul class="rt-pruebas">${PRUEBAS_RUTINA[base].map(t => `<li>${esc(t)}</li>`).join("")}</ul><p class="muted">El resto de la sesión, a RPE 6.</p>`;
+    if(base === "R1") notas.push("Los saltos van primero. Quien arrastra dolor o fatiga de la Fase 4 no hace las pruebas de salto esta semana.");
+  } else {
+    principales = lista(FIJOS[base].map(([n, c, g]) => e(n, "2", "3", "RPE 5-6", "2'", c, g, 1)));
+    notas.push("Transición: técnica de los fijos de la Fase 1 a RPE 5-6.");
+  }
+  const cr = CRUSHER[fBase === "C" ? "F1" : fBase];
+  const crusher = p === 21 ? `<p>Carries ligeros o ninguno.</p>`
+    : p === 20 ? (base === "R3" ? `<p>Va como prueba: crusher estándar de 5'.</p>` : `<p class="muted">Sin crusher: semana de pruebas.</p>`)
+    : p === 6 ? `<p class="muted">Sin crusher en la semana de descarga.</p>`
+    : `<p>Baja la carga y sube la energía para terminar de fatigar.</p>
+       <p class="rt-grupo">Aptos</p>${chipsSel(4, cr[0].split(" · "))}<p class="rt-grupo">No aptos</p>${chipsSel(4, cr[1].split(" · "))}<p class="muted">${esc(cr[2])}</p>
+       ${sub("Complementarios")}${chipsSel(4, COMPLEMENTARIOS_CRUSHER)}`;
+  return `
+    ${notas.length ? `<p class="rt-nota">${notas.map(esc).join(" ")}</p>` : ""}
+    ${seccionHTML(1, "Calentamiento", "13'", calentamientoHTML(fBase))}
+    ${seccionHTML(2, "Aproximación", "13'", aproximacionHTML(RUTINAS[base].titulo, fBase === "C" ? "C" : fBase, []))}
+    ${seccionHTML(3, "Principales ★", "24'", principales + bancoGymnikaHTML(3))}
+    ${seccionHTML(4, "Crusher y complementarios", "5'", crusher)}
+    ${seccionHTML(5, "Compensación", "5'", compensacionHTML())}`;
+}
+
 /* ---------- Cálculo ---------- */
 function faseDeSemana(s){
   return s <= 6 ? "F1" : s <= 8 ? "F2" : s <= 13 ? "F3" : s <= 16 ? "F4a" : s <= 18 ? "F4b" : "C";
@@ -325,7 +615,29 @@ function contrasteHTML(base, ses){
     }).join("")}</ol>`;
 }
 
-/* Contenido de una rutina (R1-R5) para la semana del macrociclo dada, en el orden de la plantilla de sesión */
+/* Bloques que comparten la programación anterior y la nueva */
+function calentamientoHTML(fBase){
+  return `
+    ${tablaCalHTML("Movilidad", CAL_MOVILIDAD)}
+    ${tablaCalHTML("Activación", CAL_ACTIVACION)}
+    ${fBase === "F3" ? `<p class="muted">Fase 3: al final, + 2 × 5 pogos suaves y 2 saltos submáximos a cajón.</p>`
+      : fBase === "F4" ? `<p class="muted">Fase 4: al final, + 2 × 10 pogos y 2 × 10 m de skips; esos contactos cuentan en el total pliométrico del día.</p>` : ""}`;
+}
+function aproximacionHTML(titulo, fBase, sugeridos){
+  return `
+    <p>Elige <strong>3 ejercicios</strong> que complementen el patrón del día (${esc(titulo.toLowerCase())}) y activen todo el cuerpo.</p>
+    ${sugeridos && sugeridos.length ? `<p class="rt-sub">Sugeridos para esta rutina</p><ul class="rt-lista">${sugeridos.map(x => ejercicioHTML(x, 2)).join("")}</ul>` : ""}
+    <p class="rt-sub">Banco de aproximación</p>
+    ${APROXIMACION.map(a => `<p class="rt-grupo">${esc(a[0])}</p>${chipsSel(2, a[1].split(" · "))}`).join("")}
+    ${bancoGymnikaHTML(2)}
+    ${rotacionHTML(fBase)}`;
+}
+function compensacionHTML(){
+  return `<p>Elige 2 del menú Gymnika + 1 rotación de cadera: 30-45'' o 6-8 repeticiones por lado.</p>
+    <p class="rt-grupo">Menú Gymnika</p>${chipsSel(5, MENU_GYMNIKA)}<p class="rt-grupo">Rotaciones de cadera</p>${chipsSel(5, ROTACIONES_CADERA)}`;
+}
+
+/* Contenido de una rutina (R1-R5) de la programación anterior, en el orden de la plantilla de sesión */
 function contenidoRutina(base, semana, reducida){
   const fase = faseDeSemana(semana);
   if(base === "R4" || base === "R5"){
@@ -368,18 +680,8 @@ function contenidoRutina(base, semana, reducida){
     if(fase === "F1") notas.push("Nadie trabaja al fallo en esta fase.");
   }
 
-  const calentamiento = `
-    ${tablaCalHTML("Movilidad", CAL_MOVILIDAD)}
-    ${tablaCalHTML("Activación", CAL_ACTIVACION)}
-    ${fBase === "F3" ? `<p class="muted">Fase 3: al final, + 2 × 5 pogos suaves y 2 saltos submáximos a cajón.</p>`
-      : fBase === "F4" ? `<p class="muted">Fase 4: al final, + 2 × 10 pogos y 2 × 10 m de skips; esos contactos cuentan en el total pliométrico del día.</p>` : ""}`;
-  const aproximacion = `
-    <p>Elige <strong>3 ejercicios</strong> que complementen el patrón del día (${esc(RUTINAS[base].titulo.toLowerCase())}) y activen todo el cuerpo.</p>
-    ${sugeridos.length ? sub("Sugeridos para esta rutina") + lista(sugeridos, 2) : ""}
-    ${sub("Banco de aproximación")}
-    ${APROXIMACION.map(a => `<p class="rt-grupo">${esc(a[0])}</p>${chipsSel(2, a[1].split(" · "))}`).join("")}
-    ${bancoGymnikaHTML(2)}
-    ${rotacionHTML(fBase)}`;
+  const calentamiento = calentamientoHTML(fBase);
+  const aproximacion = aproximacionHTML(RUTINAS_V1[base].titulo, fBase, sugeridos);
   const cr = CRUSHER[fBase];
   const crusher = semana === 20 ? `<p>Carries ligeros o ninguno.</p>`
     : semana === 19 ? (base === "R3" ? `<p>Test de capacidad: crusher de la Fase 2, 5'.</p>` : `<p class="muted">Sin crusher: semana de pruebas.</p>`)
@@ -387,8 +689,7 @@ function contenidoRutina(base, semana, reducida){
     : `<p>Baja la carga y sube la energía para terminar de fatigar.</p>
        <p class="rt-grupo">Aptos</p>${chipsSel(4, cr[0].split(" · "))}<p class="rt-grupo">No aptos</p>${chipsSel(4, cr[1].split(" · "))}<p class="muted">${esc(cr[2])}</p>
        ${sub("Complementarios")}${chipsSel(4, COMPLEMENTARIOS_CRUSHER)}`;
-  const comp = `<p>Elige 2 del menú Gymnika + 1 rotación de cadera: 30-45'' o 6-8 repeticiones por lado.</p>
-    <p class="rt-grupo">Menú Gymnika</p>${chipsSel(5, MENU_GYMNIKA)}<p class="rt-grupo">Rotaciones de cadera</p>${chipsSel(5, ROTACIONES_CADERA)}`;
+  const comp = compensacionHTML();
 
   return `
     ${notas.length ? `<p class="rt-nota">${notas.map(esc).join(" ")}</p>` : ""}
@@ -406,13 +707,26 @@ function semanaRutinas(desfase){
   const actual = est.antes ? 0 : Math.floor((hoy - MACRO_START) / (7 * 86400000));
   const abs = Math.max(0, actual + desfase);
   const inicio = sumarDias(MACRO_START, abs * 7);
-  return { abs, semana: (abs % 20) + 1, ciclo: Math.floor(abs / 20) + 1, inicio, fin: sumarDias(inicio, 6), esActual: !est.antes && abs === actual, antes: est.antes };
+  const pos = macroPos(abs);
+  /* p: semana de la nueva programación (null = programación anterior) */
+  const p = abs >= NUEVA_DESDE_ABS ? (pos.ciclo === 1 ? pos.semana + 1 : pos.semana) : null;
+  return { abs, semana: pos.semana, ciclo: pos.ciclo, total: pos.total, p, inicio, fin: sumarDias(inicio, 6), esActual: !est.antes && abs === actual, antes: est.antes };
 }
-function repartoHTML(semana){
-  const descarga = semana === 6 || semana === 20;
-  const filas = [3, 4, 5].map(n => descarga ? REPARTO_DESCARGA[n] : REPARTO[n][(semana - 1) % 3]);
+const faseW = (w)=> w.p ? faseP(w.p) : faseDeSemana(w.semana);
+const descargaW = (w)=> w.p ? (w.p === 6 || w.p === 21) : (w.semana === 6 || w.semana === 20);
+/* Fila del reparto para quien viene f días (3, 4 o 5) */
+function filaReparto(w, f){
+  if(!w.p) return (w.semana === 6 || w.semana === 20) ? REPARTO_DESCARGA[f] : REPARTO[f][(w.semana - 1) % 3];
+  if(w.p === 6 || w.p === 21) return REPARTO_DESCARGA_NUEVA[f];
+  const fila = REPARTO[f][(w.p - 1) % 3];
+  /* Semana de pruebas: R4 no se hace, la reemplaza R5 */
+  return w.p === 20 ? fila.map(c => c === "R4" ? "R5" : c) : fila;
+}
+function repartoHTML(w){
+  const descarga = descargaW(w);
+  const filas = [3, 4, 5].map(n => filaReparto(w, n));
   return `
-    <p class="rt-reparto-t">${descarga ? "Semana de descarga: cada persona prioriza 2 rutinas R4." : "Qué rutina hace cada persona según cuántos días viene esta semana."}</p>
+    <p class="rt-reparto-t">${descarga ? `Semana de descarga: cada persona prioriza 2 rutinas ${w.p ? "R5" : "R4"}.` : w.p === 20 ? "Semana de pruebas: R4 no se hace y la reemplaza R5." : "Qué rutina hace cada persona según cuántos días viene esta semana."}</p>
     <div class="table-wrap"><table class="rt-reparto">
       <thead><tr><th scope="col">Días</th>${[1, 2, 3, 4, 5].map(i => `<th scope="col">${i}.º</th>`).join("")}</tr></thead>
       <tbody>${filas.map((f, i) => `<tr><th scope="row">${i + 3}</th>${[0, 1, 2, 3, 4].map(j => {
@@ -426,9 +740,8 @@ function repartoHTML(semana){
    R1, R2, R3… es el 1.º, 2.º, 3.º día que la persona entrena en la semana (lunes a domingo).
    Cuenta las veces que ya vino esta semana + sus reservas de hoy y de los próximos días para saber
    cuántos días viene (3, 4 o 5; con menos de 3 se usa la fila de 3, con más de 5 la de 5). */
-function codigoRutina(semana, total, n){
-  const f = Math.min(5, Math.max(3, total));
-  const fila = (semana === 6 || semana === 20) ? REPARTO_DESCARGA[f] : REPARTO[f][(semana - 1) % 3];
+function codigoRutina(w, total, n){
+  const fila = filaReparto(w, Math.min(5, Math.max(3, total)));
   return fila[Math.min(n, fila.length) - 1];
 }
 async function cargarRutinasDeHoy(){
@@ -453,12 +766,12 @@ async function cargarRutinasDeHoy(){
     const despues = rs.filter(r => r.fecha > hoy && r.estado === "confirmada").length;
     const total = antes + deHoy.length + despues;
     deHoy.forEach((r, i) => {
-      const cod = codigoRutina(w.semana, total, antes + i + 1);
+      const cod = codigoRutina(w, total, antes + i + 1);
       porReserva[r.id] = cod;
       (grupos[cod] = grupos[cod] || []).push(uid);
     });
   });
-  return { semana: w.semana, fase: faseDeSemana(w.semana), porReserva, grupos, hoy };
+  return { semana: w.semana, total: w.total, fase: faseW(w), descarga: descargaW(w), porReserva, grupos, hoy };
 }
 
 /* ---------- Rutina del día: lo que el equipo elige en "Rutinas" ----------
@@ -478,17 +791,19 @@ function seleccionEfectiva(fecha, rt){
   return previa ? { fila: previa, heredada: true } : { fila: null, heredada: false };
 }
 const TITULOS_BLOQUE = ["Calentamiento", "Aproximación", "Principales", "Crusher y complementarios", "Compensación"];
-function tituloBloque(rt, b){
+function tituloBloque(rt, b, nueva){
   const n = Number(b);
-  if(rt === "R4") return (BLOQUES_R4[n - 1] || [])[0] || "";
-  if(rt === "R5") return (BLOQUES_R5[n - 1] || [])[0] || "";
+  if(rt === "R4") return (nueva ? TITULOS_R4_NUEVA[n - 1] : (BLOQUES_R4[n - 1] || [])[0]) || "";
+  if(rt === "R5") return (nueva ? TITULOS_R5_NUEVA[n - 1] : (BLOQUES_R5[n - 1] || [])[0]) || "";
   return TITULOS_BLOQUE[n - 1] || "";
 }
-/* Ejercicios elegidos agrupados por bloque, en el orden de la rutina */
-function elegidosPorBloque(rt, ejercicios){
+/* Ejercicios elegidos agrupados por bloque, en el orden de la rutina. fecha: día para el que se armó
+   (decide si los bloques de R4 y R5 son los de la nueva programación) */
+function elegidosPorBloque(rt, ejercicios, fecha){
+  const nueva = !!fecha && fecha >= NUEVA_DESDE;
   const g = {};
   (ejercicios || []).forEach(k => { const [b, ...n] = String(k).split("|"); (g[b] = g[b] || []).push(n.join("|")); });
-  return Object.keys(g).sort((a, b) => Number(a) - Number(b)).map(b => [tituloBloque(rt, b), g[b]]);
+  return Object.keys(g).sort((a, b) => Number(a) - Number(b)).map(b => [tituloBloque(rt, b, nueva), g[b]]);
 }
 function diaCorto(iso){
   const d = parseFecha(iso);
@@ -510,7 +825,7 @@ function seleccionSemana(rt, hoy){
 function rutinaSemanaCardHTML(rt, rh, personas, reducida, abierta){
   const { fila, futura } = seleccionSemana(rt, rh.hoy);
   const ejercicios = (fila || {}).ejercicios || [];
-  const grupos = ejercicios.length ? elegidosPorBloque(rt, ejercicios) : [];
+  const grupos = ejercicios.length ? elegidosPorBloque(rt, ejercicios, fila.fecha) : [];
   const cuando = !fila ? "" : fila.fecha === rh.hoy ? "armada para hoy" : futura ? `armada para el ${diaCorto(fila.fecha)}` : `armada el ${diaCorto(fila.fecha)}`;
   const resumen = ejercicios.length ? `${ejercicios.length === 1 ? "1 ejercicio" : ejercicios.length + " ejercicios"} · ${cuando}${fila.editado_por ? " por " + nombreAutor(fila.editado_por) : ""}` : "Todavía sin armar";
   const cod = rt + (reducida ? "r" : "");
@@ -534,7 +849,7 @@ function rutinaSemanaCardHTML(rt, rh, personas, reducida, abierta){
 function rutinasHoyHTML(rh, abiertas){
   if(!rh) return `<p class="muted" style="margin:0">El macrociclo aún no comienza.</p>`;
   const nombre = (id)=> nombreCorto((state.athleteList.find(a => a.id === id) || {}).nombre);
-  const cab = `<p class="rt-hoy-fase">Semana <strong>${rh.semana}</strong> de 20 · ${esc(FASE_NOMBRE[rh.fase])}${rh.semana === 6 || rh.semana === 20 ? " · Descarga" : ""}</p>`;
+  const cab = `<p class="rt-hoy-fase">Semana <strong>${rh.semana}</strong> de ${rh.total} · ${esc(FASE_NOMBRE[rh.fase])}${rh.descarga ? " · Descarga" : ""}</p>`;
   if(rutinaSel.error) return cab + `<p class="error">No se pudo cargar la rutina armada: ${esc(errorES(rutinaSel.error))}</p>`;
   const abiertasSet = abiertas || new Set();
   return cab + `<div class="rt-hoy-grid rt-sem-grid">${Object.keys(RUTINAS).map(rt => {
@@ -573,10 +888,11 @@ function enlazarRutinasHoy(box, enRutinas, main){
 /* Vista general "Rutinas" del panel del coach */
 function renderCoachRutinas(main){
   const w = semanaRutinas(rutinaUI.desfase);
-  const fase = faseDeSemana(w.semana);
-  const descarga = w.semana === 6 || w.semana === 20;
-  const dosis = DOSIS_SEMANA[w.semana];
-  const pruebas = PRUEBAS.filter(p => p.sem.includes(w.semana) && w.semana !== 19);
+  const nueva = w.p != null;
+  const fase = faseW(w);
+  const descarga = descargaW(w);
+  const dosis = nueva ? DOSIS_NUEVA[w.p] : DOSIS_SEMANA[w.semana];
+  const pruebas = nueva ? PRUEBAS_NUEVA.filter(x => x.sem.includes(w.p) && w.p !== 20) : PRUEBAS.filter(p => p.sem.includes(w.semana) && w.semana !== 19);
   const tab = rutinaUI.tab;
   const mismoMes = w.inicio.getMonth() === w.fin.getMonth();
   const rango = `${w.inicio.getDate()}${mismoMes ? "" : " de " + MESES_LARGOS[w.inicio.getMonth()]} al ${w.fin.getDate()} de ${MESES_LARGOS[w.fin.getMonth()]}`;
@@ -591,7 +907,7 @@ function renderCoachRutinas(main){
     <p class="lede" style="margin-top:6px">Programación general de fortalecimiento según el macrociclo. Solo la ve el equipo.</p></header>
     <div class="agenda-bar rt-bar">
       <button type="button" class="icon-btn" id="rtPrev" aria-label="Semana anterior"${w.abs === 0 ? " disabled" : ""}>‹</button>
-      <span class="agenda-day">Semana <span class="num">${w.semana}</span> de 20 · ${rango}${w.esActual ? " · esta semana" : ""}</span>
+      <span class="agenda-day">Semana <span class="num">${w.semana}</span> de ${w.total} · ${rango}${w.esActual ? " · esta semana" : ""}</span>
       <button type="button" class="icon-btn" id="rtNext" aria-label="Semana siguiente">›</button>
       ${w.esActual ? "" : `<button type="button" class="btn-link" id="rtHoy">Esta semana</button>`}
     </div>
@@ -607,16 +923,16 @@ function renderCoachRutinas(main){
         <p class="muted">${esc(dosis[2])}</p>
         ${pruebas.length ? `<p><strong>Pruebas:</strong> ${pruebas.map(p => esc(p.txt)).join(" · ")}</p>` : ""}
       </div>
-      ${repartoHTML(w.semana)}
+      ${repartoHTML(w)}
       <div class="seg rt-tabs" role="tablist" aria-label="Rutinas">
         ${Object.keys(RUTINAS).map(k => `<button type="button" role="tab" aria-selected="${k === tab}" data-rt="${k}">${k}</button>`).join("")}
       </div>
       <div class="rt-panel" role="tabpanel">
-        <h3 class="rt-titulo">${tab} · ${esc(RUTINAS[tab].titulo)}</h3>
+        <h3 class="rt-titulo">${tab} · ${esc((nueva ? RUTINAS : RUTINAS_V1)[tab].titulo)}</h3>
         ${w.antes ? "" : `<div class="rt-armar"><p><strong>Toca los ejercicios para elegirlos.</strong> Abajo se arma la fichita de la ${tab} del ${esc(fechaLarga(dia))}; cuando esté lista, toca <strong>«Seleccionar rutina»</strong>. El número de ejercicios por bloque es una sugerencia.</p>
           <p class="rt-armar-estado" id="rtSelEstado" aria-live="polite"></p>
           <button type="button" class="btn-link" id="rtLimpiar" hidden>Quitar todo lo elegido</button></div>`}
-        ${contenidoRutina(tab, w.semana, w.semana === 6 && (tab === "R1" || tab === "R2"))}
+        ${nueva ? contenidoNueva(tab, w.p) : contenidoRutina(tab, w.semana, w.semana === 6 && (tab === "R1" || tab === "R2"))}
         ${w.antes ? "" : `<aside class="rt-ficha" id="rtFicha" aria-live="polite" hidden></aside>`}
       </div>
       <p class="rt-pie muted">★ principal · Reg. = regresión para no aptos en ese patrón. R1, R2 y R3 son el 1.º, 2.º y 3.º día de entrenamiento de cada persona en la semana; R4 y R5 se reparten según la tabla.</p>
@@ -709,12 +1025,12 @@ function pintarFicha(main, dia, tab, fila, heredada){
   const k = dia + "|" + tab;
   const lista = rutinaSel.seleccionadas || (rutinaSel.seleccionadas = new Set());
   const listaOk = !heredada && lista.has(k) && !fila.guardando;
-  const grupos = elegidosPorBloque(tab, ejercicios);
+  const grupos = elegidosPorBloque(tab, ejercicios, dia);
   const abierta = box.dataset.cerrada !== "1";
   box.innerHTML = `
     <div class="rt-ficha-h">
       <span class="rt-cod ${tab}">${tab}</span>
-      <div class="rt-ficha-t"><strong>${esc(RUTINAS[tab].titulo)}</strong>
+      <div class="rt-ficha-t"><strong>${esc((dia >= NUEVA_DESDE ? RUTINAS : RUTINAS_V1)[tab].titulo)}</strong>
         <span class="muted">${esc(fechaLarga(dia))} · ${ejercicios.length === 1 ? "1 ejercicio" : ejercicios.length + " ejercicios"}${heredada ? ` · armada el ${esc(diaCorto(fila.fecha))}` : ""}</span></div>
       <button type="button" class="icon-btn rt-ficha-plegar" data-ficha-plegar aria-expanded="${abierta}" aria-label="${abierta ? "Ocultar" : "Ver"} la rutina armada">${abierta ? "▾" : "▴"}</button>
     </div>

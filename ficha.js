@@ -716,11 +716,8 @@ function renderFuerza(fuerza, ejercicios, uid, isCoach){
     `)
   ).join("");
 
-  const semanaDefault = (()=>{
-    const diffDias = Math.floor((new Date() - MACRO_START) / 86400000);
-    if(diffDias < 0) return 1;
-    return ((Math.floor(diffDias/7)) % 20) + 1;
-  })();
+  const estMacro = macrocicloEstado();
+  const semanaDefault = estMacro.antes ? 1 : estMacro.semana;
 
   box.innerHTML = `
     <div id="legendBox" class="legend"></div>
@@ -774,7 +771,7 @@ function renderFuerza(fuerza, ejercicios, uid, isCoach){
     document.getElementById("fuerzaForm").innerHTML = `
       <label for="fu_semana">Semana del macrociclo</label>
       <select id="fu_semana">
-        ${Array.from({length:20},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===semanaDefault?"selected":""}>Semana ${n}</option>`).join("")}
+        ${Array.from({length:estMacro.total},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===semanaDefault?"selected":""}>Semana ${n}</option>`).join("")}
       </select>
       <p class="muted" style="margin:8px 0 0">Completa el peso de cada ejercicio. Deja en blanco los que no apliquen esta semana.</p>
       <div class="form-grid">
@@ -1304,7 +1301,7 @@ function detalleAlumnoHTML(profile, chips, tabs, fallo){
   const cat = profile.categoria;
   const est = macrocicloEstado();
   const semanaHTML = cat === "fortalecimiento" && !est.antes
-    ? `<a class="perfil-semana" href="#/progreso"><span class="num">${est.semana}</span><span>Semana ${est.semana} de 20 · ${esc(est.fase || "")}</span><span aria-hidden="true">→</span></a>` : "";
+    ? `<a class="perfil-semana" href="#/progreso"><span class="num">${est.semana}</span><span>Semana ${est.semana} de ${est.total} · ${esc(est.fase || "")}</span><span aria-hidden="true">→</span></a>` : "";
   const nav = `<nav class="tabs-alumno" aria-label="Secciones de tu ficha">${Object.entries(SECCIONES_ALUMNO).map(([k, v]) =>
     `<a href="#/${k}" data-tab-alumno="${k}"><span class="ta-ico" aria-hidden="true">${v.ico}</span><span>${v.t}</span></a>`).join("")}</nav>`;
   const titulo = (k)=> `<header class="tab-head"><p class="eyebrow">${esc(profile.nombre || "Mi ficha")}</p><h1>${SECCIONES_ALUMNO[k].t}</h1></header>`;
