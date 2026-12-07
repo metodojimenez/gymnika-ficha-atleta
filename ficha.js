@@ -54,7 +54,7 @@ async function renderAthleteDetail(profile, isCoach, container){
   container.innerHTML = detailSkeleton();
   const results = await Promise.all([
     sb.from("medidas").select("*").eq("user_id", uid).order("fecha"),
-    sb.from("fuerza").select("*").eq("user_id", uid).order("semana"),
+    sb.from("fuerza").select("*").eq("user_id", uid).order("ciclo").order("semana"),
     sb.from("ejercicios_fuerza").select("*").eq("user_id", uid).order("created_at"),
     sb.from("eventos").select("*").eq("user_id", uid).order("fecha"),
     sb.from("solicitudes_nutricion").select("*").eq("user_id", uid).order("fecha", { ascending: false }),
@@ -360,17 +360,18 @@ function renderResumen(){
   if(state.detail.profile && state.detail.profile.categoria === "terapia"){ box.innerHTML = tiles.join(""); return; }
 
   const movs = {};
+  const variosC = variosCiclos(fuerza);
   fuerza.forEach(f=>{ (movs[f.movimiento] = movs[f.movimiento] || []).push(f); });
   const progresos = Object.entries(movs).map(([mov, regs])=>{
-    regs.sort((a,b)=> a.semana - b.semana);
+    regs.sort((a,b)=> claveFuerza(a) - claveFuerza(b));
     const a = regs[0], b = regs[regs.length-1];
     return { mov, a, b, delta: Number(b.peso) - Number(a.peso), n: regs.length };
   }).sort((x,y)=> (y.n > 1) - (x.n > 1) || y.delta - x.delta);
   if(progresos.length){
     const p = progresos[0];
     const sub = p.n > 1
-      ? `<strong>${esc(fmtDelta(p.delta, "kg"))}</strong> · Sem. ${esc(p.a.semana)} → ${esc(p.b.semana)}`
-      : `Semana ${esc(p.b.semana)} · ${p.b.es_test_real ? "test real" : "estimado"}`;
+      ? `<strong>${esc(fmtDelta(p.delta, "kg"))}</strong> · ${variosC ? esc(semTxt(p.a, true)) + " → " + esc(semTxt(p.b, true)) : "Sem. " + esc(p.a.semana) + " → " + esc(p.b.semana)}`
+      : `${variosC ? "Ciclo " + esc(cicloDe(p.b)) + " · " : ""}Semana ${esc(p.b.semana)} · ${p.b.es_test_real ? "test real" : "estimado"}`;
     tiles.push(statTile(p.mov, `${fmtNum(p.b.peso)}<small>kg</small>`, sub));
   } else {
     tiles.push(statTile("Fuerza", "—", "Tu coach carga tus marcas cada semana"));
@@ -696,7 +697,13 @@ function renderPesoGrasaChart(medidas){
   });
 }
 
-/* ---- Fuerza ---- */
+/* ---- Fuerza ----
+   Cada marca queda para siempre en el ciclo del macrociclo en que se registró (columna ciclo):
+   se ordena y se rotula por ciclo y semana, y guardar una semana solo reemplaza la de ese mismo ciclo. */
+const cicloDe = (f)=> f.ciclo || 1;
+const claveFuerza = (f)=> cicloDe(f) * 1000 + f.semana;
+const variosCiclos = (fuerza)=> new Set(fuerza.map(cicloDe)).size > 1;
+const semTxt = (f, varios)=> (varios ? "C" + cicloDe(f) + " · " : "") + "Sem. " + f.semana;
 let chartInstance = null;
 const PALETTE = CHART_COLORS; // colores para ejercicios nuevos
 
@@ -706,18 +713,25 @@ function renderFuerza(fuerza, ejercicios, uid, isCoach){
   const colorMap = {};
   ejercicios.forEach((e,i) => colorMap[e.nombre] = serieColor(e.color, i));
 
-  const semanasPresentes = [...new Set(fuerza.map(f=>f.semana))].sort((a,b)=>a-b);
-  const rows = semanasPresentes.flatMap(sem =>
-    fuerza.filter(f=>f.semana===sem).map(f => `
+  const varios = variosCiclos(fuerza);
+  const semanasPresentes = [...new Set(fuerza.map(claveFuerza))].sort((a,b)=>a-b);
+  const rows = semanasPresentes.flatMap(clave =>
+    fuerza.filter(f=>claveFuerza(f)===clave).map(f => `
       <tr>
-        <td>Sem. ${esc(f.semana)}</td><td style="text-align:left">${esc(f.movimiento)}</td><td>${fmt(f.peso)} kg</td><td>${f.es_test_real?"Real":"Estimado"}</td>
-        ${isCoach ? `<td class="actions"><button type="button" class="btn-danger icon" data-delf="${esc(f.id)}" aria-label="Borrar ${esc(f.movimiento)} de la semana ${esc(f.semana)}">✕</button></td>` : ""}
+        <td>${varios ? "Ciclo " + esc(cicloDe(f)) + " · " : ""}Sem. ${esc(f.semana)}</td><td style="text-align:left">${esc(f.movimiento)}</td><td>${fmt(f.peso)} kg</td><td>${f.es_test_real?"Real":"Estimado"}</td>
+        ${isCoach ? `<td class="actions"><button type="button" class="btn-danger icon" data-delf="${esc(f.id)}" aria-label="Borrar ${esc(f.movimiento)} de la semana ${esc(f.semana)}${varios ? " del ciclo " + esc(cicloDe(f)) : ""}">✕</button></td>` : ""}
       </tr>
     `)
   ).join("");
 
   const estMacro = macrocicloEstado();
+  const cicloActual = estMacro.antes ? 1 : estMacro.ciclo;
   const semanaDefault = estMacro.antes ? 1 : estMacro.semana;
+  /* Semanas del ciclo elegido: el actual abre en la semana de hoy; uno anterior, en su última semana */
+  const opcionesSemana = (c)=>{
+    const total = macroCiclo(c).semanas, sel = c === cicloActual ? semanaDefault : total;
+    return Array.from({length: total}, (_, i) => i + 1).map(n => `<option value="${n}" ${n === sel ? "selected" : ""}>Semana ${n}</option>`).join("");
+  };
 
   box.innerHTML = `
     <div id="legendBox" class="legend"></div>
@@ -743,11 +757,11 @@ function renderFuerza(fuerza, ejercicios, uid, isCoach){
     ` : ""}
   `;
   const pintarFuerza = ()=>{
-    const semanas = [...new Set(fuerza.map(f => f.semana))].sort((a, b) => a - b);
+    const semanas = [...new Set(fuerza.map(claveFuerza))].sort((a, b) => a - b);
     const tg = rangoToggle("fuerza", document.getElementById("fuerzaChart").parentElement, semanas.length > 8);
     if(tg) tg.querySelectorAll("[data-rango]").forEach(b => { b.onclick = ()=>{ rangoGraficos.fuerza = b.dataset.rango; pintarFuerza(); }; });
     const visibles = rangoGraficos.fuerza === "todo" ? semanas : semanas.slice(-8);
-    drawFuerzaChart(fuerza.filter(f => visibles.includes(f.semana)), colorMap);
+    drawFuerzaChart(fuerza.filter(f => visibles.includes(claveFuerza(f))), colorMap, varios);
   };
   pintarFuerza();
   renderResumen();
@@ -756,7 +770,7 @@ function renderFuerza(fuerza, ejercicios, uid, isCoach){
 
   const reload = async ()=>{
     const [{ data: f2, error: e1 }, { data: e2, error: e2err }] = await Promise.all([
-      sb.from("fuerza").select("*").eq("user_id",uid).order("semana"),
+      sb.from("fuerza").select("*").eq("user_id",uid).order("ciclo").order("semana"),
       sb.from("ejercicios_fuerza").select("*").eq("user_id",uid).order("created_at")
     ]);
     if(e1 || e2err){ showError(document.getElementById("fuerzaListMsg"), e1 || e2err); return; }
@@ -769,10 +783,12 @@ function renderFuerza(fuerza, ejercicios, uid, isCoach){
       return;
     }
     document.getElementById("fuerzaForm").innerHTML = `
+      ${cicloActual > 1 ? `<label for="fu_ciclo">Ciclo</label>
+      <select id="fu_ciclo">
+        ${Array.from({length:cicloActual},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===cicloActual?"selected":""}>Ciclo ${n}${n===cicloActual?" (actual)":""}</option>`).join("")}
+      </select>` : ""}
       <label for="fu_semana">Semana del macrociclo</label>
-      <select id="fu_semana">
-        ${Array.from({length:estMacro.total},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===semanaDefault?"selected":""}>Semana ${n}</option>`).join("")}
-      </select>
+      <select id="fu_semana">${opcionesSemana(cicloActual)}</select>
       <p class="muted" style="margin:8px 0 0">Completa el peso de cada ejercicio. Deja en blanco los que no apliquen esta semana.</p>
       <div class="form-grid">
         ${ejercicios.map((e,i)=>`
@@ -790,8 +806,11 @@ function renderFuerza(fuerza, ejercicios, uid, isCoach){
       <button type="button" class="btn-primary" id="btnSaveFuerza">Guardar semana</button>
       <div id="fuerzaMsg" aria-live="polite"></div>
     `;
+    const selCiclo = document.getElementById("fu_ciclo");
+    if(selCiclo) selCiclo.onchange = ()=>{ document.getElementById("fu_semana").innerHTML = opcionesSemana(parseInt(selCiclo.value, 10)); };
     const saveBtn = document.getElementById("btnSaveFuerza");
     saveBtn.onclick = ()=> withBusy(saveBtn, "Guardando…", async ()=>{
+      const ciclo = selCiclo ? parseInt(selCiclo.value, 10) : cicloActual;
       const semana = parseInt(document.getElementById("fu_semana").value, 10);
       const esReal = document.getElementById("fu_real").checked;
       const msg = document.getElementById("fuerzaMsg");
@@ -799,12 +818,13 @@ function renderFuerza(fuerza, ejercicios, uid, isCoach){
         .map(e => ({ e, v: document.getElementById("fu_val_"+e.id).value }))
         .filter(({v}) => v !== "" && !isNaN(parseFloat(v)));
       if(filas.length === 0){ showMsg(msg, "error", "Completa el peso de al menos un ejercicio."); return; }
-      /* Primero se insertan los nuevos registros y solo si eso funciona se borran los anteriores de esa semana.
+      /* Primero se insertan los nuevos registros y solo si eso funciona se borran los anteriores de esa semana
+         de ese mismo ciclo (las marcas de otros ciclos no se tocan).
          Así, si la inserción falla, no se pierde la semana ya guardada. */
-      const { data: previos, error: prevErr } = await sb.from("fuerza").select("id").eq("user_id", uid).eq("semana", semana);
+      const { data: previos, error: prevErr } = await sb.from("fuerza").select("id").eq("user_id", uid).eq("ciclo", ciclo).eq("semana", semana);
       if(prevErr){ showError(msg, prevErr); return; }
       const payload = filas.map(({e,v}) => ({
-        user_id: uid, semana, movimiento: e.nombre, peso: parseFloat(v), es_test_real: esReal
+        user_id: uid, ciclo, semana, movimiento: e.nombre, peso: parseFloat(v), es_test_real: esReal
       }));
       const { error } = await sb.from("fuerza").insert(payload);
       if(error){ showError(msg, error); return; }
@@ -864,7 +884,7 @@ function renderFuerza(fuerza, ejercicios, uid, isCoach){
   });
 }
 
-function drawFuerzaChart(fuerza, colorMap){
+function drawFuerzaChart(fuerza, colorMap, varios){
   const legendBox = document.getElementById("legendBox");
   const canvas = document.getElementById("fuerzaChart");
   if(chartInstance){ chartInstance.destroy(); chartInstance = null; }
@@ -874,7 +894,7 @@ function drawFuerzaChart(fuerza, colorMap){
     return;
   }
   canvas.parentElement.style.display = "block";
-  const allSemanas = [...new Set(fuerza.map(f=>f.semana))].sort((a,b)=>a-b);
+  const allSemanas = [...new Set(fuerza.map(claveFuerza))].sort((a,b)=>a-b);
   const movsPresentes = [...new Set(fuerza.map(f=>f.movimiento))];
   const colorDe = (m, i)=> colorMap[m] || CHART_COLORS[i % CHART_COLORS.length];
   legendBox.innerHTML = movsPresentes.map((m,i)=>`
@@ -882,14 +902,14 @@ function drawFuerzaChart(fuerza, colorMap){
   `).join("");
   const datasets = movsPresentes.map((mov,i)=>{
     const puntos = allSemanas.map(sem=>{
-      const reg = fuerza.find(f=>f.semana===sem && f.movimiento===mov);
+      const reg = fuerza.find(f=>claveFuerza(f)===sem && f.movimiento===mov);
       return reg ? reg.peso : null;
     });
     return lineDataset(mov, puntos, colorDe(mov, i));
   });
   chartInstance = new Chart(canvas, {
     type: "line",
-    data: { labels: allSemanas.map(s=>"Sem. "+s), datasets },
+    data: { labels: allSemanas.map(k => semTxt(fuerza.find(f => claveFuerza(f) === k), varios)), datasets },
     options: {
       responsive: true, maintainAspectRatio: false,
       interaction:{ mode:"index", intersect:false },
