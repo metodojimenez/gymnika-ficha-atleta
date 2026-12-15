@@ -1717,3 +1717,14 @@ body:has(.instalar) .chat-fab{ display:none; }
 .chip-maldita{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
 .chip-maldita .btn-link{font:inherit;font-weight:600;padding:0;margin:0;min-height:0;background:none;border:0;border-radius:0;color:var(--accent-2);cursor:pointer}
 .chip-maldita [data-maldita-de]:empty{display:none}
+/* ---------- Evaluaciones en la bitácora (dic 2026) ---------- */
+.eval-item{padding:14px 0;border-bottom:1px solid var(--line)}
+.eval-item:last-child{border-bottom:0}
+.eval-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:6px}
+.eval-head h3{margin:0;font-size:1rem}
+.eval-notas{margin:0 0 8px;white-space:pre-wrap}
+.eval-valores{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px 14px;margin:0 0 8px}
+.eval-valores dt{font-size:.76rem;color:var(--ink-soft)}
+.eval-valores dd{margin:0;font-weight:600}
+.eval-acc{margin:8px 0 0;display:flex;gap:16px}
+.eval-preguntas{display:grid;gap:10px;margin:12px 0}

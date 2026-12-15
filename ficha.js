@@ -128,7 +128,7 @@ async function renderAthleteDetail(profile, isCoach, container){
     } : {
       inicio: `
     ${hoyAlumno}
-    ${panelHTML("planCard", cat === "transicion" ? (esHijo ? "Su plan" : "Mi plan") : (esHijo ? "Su acceso" : "Mi acceso"), 8, { cls: "plan-panel", eyebrow: cat === "transicion" ? "Transición · terapia y fortalecimiento" : "Performance" })}
+    ${panelHTML("planCard", cat === "transicion" ? (esHijo ? "Su plan" : "Mi plan") : (esHijo ? "Su acceso" : "Mi acceso"), 8, { cls: "plan-panel", eyebrow: cat === "transicion" ? "Transición · ejercicios correctivos y Performance" : "Performance" })}
     ${panelHTML("constanciaCard", "Tu rueda de constancia", 4, { eyebrow: "Desde tu último entrenamiento" })}
     ${reloj}
     ${estirar}`,
@@ -164,7 +164,7 @@ async function renderAthleteDetail(profile, isCoach, container){
     ${panelHTML("fichaCard", "Datos personales", 12)}`;
   } else {
     panels = `
-    ${panelHTML("planCard", esMaster() ? "Plan y pagos" : cat === "transicion" ? "Plan" : "Acceso", 12, { eyebrow: cat ? CATEGORIAS[cat].nombre + (cat === "transicion" ? " · terapia y fortalecimiento" : "") : "Sin categoría" })}
+    ${panelHTML("planCard", esMaster() ? "Plan y pagos" : cat === "transicion" ? "Plan" : "Acceso", 12, { eyebrow: cat ? CATEGORIAS[cat].nombre + (cat === "transicion" ? " · ejercicios correctivos y Performance" : "") : "Sin categoría" })}
     ${agendaMasterHTML(profile)}
     ${macroHTML}
     ${resumenHTML}
@@ -276,7 +276,7 @@ async function renderFamilia(){
       <li class="familia-item">
         <span class="avatar" aria-hidden="true">${esc(initials(h.nombre || ""))}</span>
         <span class="familia-info"><strong>${esc(h.nombre || "")}</strong><span class="muted">${esc(sub)}</span></span>
-        <button type="button" class="btn-outline" data-ver-hijo="${esc(h.id)}">Ver su panel</button>
+        ${h.categoria ? `<button type="button" class="btn-outline" data-ver-hijo="${esc(h.id)}">Ver su panel</button>` : `<span class="chip">Sin programa todavía</span>`}
       </li>`; }).join("")}</ul>`
       : `<p class="muted" style="margin-top:0">¿Vienes con tus hijos? Agrégalos aquí para reservar sus horarios, ver sus sesiones y su ficha desde tu cuenta. No necesitan correo ni contraseña.</p>`}
     <button type="button" class="${hijos.length ? "btn-link" : "btn-outline"} familia-add" id="btnAgregarHijo">+ Agregar hijo menor de edad</button>
@@ -299,13 +299,12 @@ function abrirAgregarHijo(){
   const d = openDialog("Agregar hijo menor de edad", `
     <form id="hijoForm" novalidate>
       <div class="form-grid">
-        <div class="full">${categoriaPickerHTML("h_", null).replace("¿A qué vienes a Gymnika?", "¿A qué viene a Gymnika?")}</div>
         <div class="full"><label for="h_nombre">Nombre completo<span class="req" aria-hidden="true">*</span></label><input id="h_nombre" autocomplete="off" required></div>
         <div><label for="h_fnac">Fecha de nacimiento<span class="req" aria-hidden="true">*</span></label><input type="date" id="h_fnac" max="${todayStr()}" required></div>
         <div><label for="h_sexo">Sexo <span class="muted">(opcional)</span></label><select id="h_sexo"><option value="">—</option><option value="F">Femenino</option><option value="M">Masculino</option></select></div>
-        <div class="full"><label for="h_les">Lesión o molestia <span class="muted">(obligatorio si viene a terapia o en transición)</span></label><input id="h_les" autocomplete="off"></div>
+        <div class="full"><label for="h_les">Lesión o molestia <span class="muted">(si tiene alguna)</span></label><input id="h_les" autocomplete="off"></div>
       </div>
-      <p class="muted">Su ficha queda a tu cargo: tú reservas sus horarios, pagas sus sesiones y recibes sus avisos. No necesita correo ni contraseña.</p>
+      <p class="muted">Su ficha queda a tu cargo: tú reservas sus horarios, pagas sus sesiones y recibes sus avisos. No necesita correo ni contraseña. Su programa lo asigna un master coach de Gymnika.</p>
       <button type="submit" class="btn-primary" id="btnGuardarHijo">Agregar</button>
       <div id="hijoMsg" aria-live="polite"></div>
     </form>`);
@@ -315,19 +314,16 @@ function abrirAgregarHijo(){
     const btn = d.el.querySelector("#btnGuardarHijo");
     withBusy(btn, "Guardando…", async ()=>{
       const msg = d.el.querySelector("#hijoMsg");
-      const cat = categoriaElegida("h_");
       const nombre = d.el.querySelector("#h_nombre").value.trim();
       const fnac = d.el.querySelector("#h_fnac").value;
       const les = d.el.querySelector("#h_les").value.trim();
-      if(!cat){ showMsg(msg, "error", "Elige si viene a terapia, a fortalecimiento o en transición."); return; }
       if(!nombre){ showMsg(msg, "error", "Escribe su nombre completo."); return; }
       if(!fnac){ showMsg(msg, "error", "Escribe su fecha de nacimiento."); return; }
-      if(pideLesion(cat) && !les){ showMsg(msg, "error", "Cuéntanos su lesión o molestia para preparar la terapia."); return; }
-      const { error } = await sb.rpc("agregar_hijo", { p_nombre: nombre, p_fecha_nacimiento: fnac, p_categoria: cat, p_lesiones: les || null, p_sexo: d.el.querySelector("#h_sexo").value || null });
+      const { error } = await sb.rpc("agregar_hijo", { p_nombre: nombre, p_fecha_nacimiento: fnac, p_categoria: null, p_lesiones: les || null, p_sexo: d.el.querySelector("#h_sexo").value || null });
       if(error){ showError(msg, error); return; }
       d.close();
       await renderFamilia();
-      showMsg(document.getElementById("familiaMsg"), "ok", `Listo: ${primerNombre(nombre)} ya está en tu familia. Toca «Ver su panel» para reservar sus horarios.`);
+      showMsg(document.getElementById("familiaMsg"), "ok", `Listo: ${primerNombre(nombre)} ya está en tu familia. Un master coach le asignará su programa; apenas lo haga podrás reservar sus horarios desde «Ver su panel».`);
     });
   };
 }
@@ -442,7 +438,7 @@ function registroDatos(prefix, categoria){
   if(!payload.fecha_nacimiento) falta = "Escribe tu fecha de nacimiento.";
   else if(payload.fecha_nacimiento > todayStr()) falta = "Revisa tu fecha de nacimiento.";
   else if(!payload.telefono || payload.telefono.replace(/\D/g, "").length < 6) falta = "Escribe tu número de teléfono.";
-  else if(pideLesion(categoria) && !payload.lesiones) falta = "Cuéntanos tu lesión o molestia para preparar tu terapia.";
+  else if(pideLesion(categoria) && !payload.lesiones) falta = "Cuéntanos tu lesión o molestia para preparar tus ejercicios correctivos.";
   return { payload, falta };
 }
 function fichaFieldsHTML(profile, required, prefix){

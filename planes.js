@@ -3,10 +3,10 @@
    Este archivo solo muestra la información y llama a esas funciones. */
 
 const CATEGORIAS = {
-  terapia: { nombre: "Ejercicios correctivos", desc: "Sesiones de terapia con reserva de horario. Compras sesiones y cada una vale 1 token." },
+  terapia: { nombre: "Ejercicios correctivos", desc: "Sesiones de ejercicios correctivos con reserva de horario. Compras sesiones y cada una vale 1 token." },
   fortalecimiento: { nombre: "Performance", desc: "Entrenamiento con reserva de horario y acceso mensual." },
   /* Paso de la terapia de vuelta al deporte: hace las dos. El acceso de fortalecimiento lo habilita un master coach */
-  transicion: { nombre: "Transición", desc: "Estás pasando de la terapia a volver al deporte: haces las dos, con reserva de horario en terapia y en fortalecimiento. Tu acceso a fortalecimiento se coordina en el centro." }
+  transicion: { nombre: "Transición", desc: "Estás pasando de los ejercicios correctivos a volver al deporte: haces las dos, con reserva de horario en ejercicios correctivos y en Performance. Tu acceso a Performance se coordina en el centro." }
 };
 /* Categorías de horario que puede usar un alumno */
 const catsDe = (cat)=> cat === "transicion" ? ["terapia", "fortalecimiento"] : cat ? [cat] : [];
@@ -33,16 +33,16 @@ const TERMINOS_BORRADOR = `TÉRMINOS Y CONDICIONES DE USO — GYMNIKA
 La Ficha del Atleta es la herramienta de Gymnika para registrar tu información, tu progreso, tus sesiones y tus pagos. Al crear tu cuenta aceptas estas condiciones.
 
 2. Tus datos
-Usamos tus datos personales y de salud (lesiones, autorización médica, medidas) solo para planificar y hacer seguimiento de tu entrenamiento o terapia. Solo los ven tú y el equipo de coaches de Gymnika. Puedes pedir que corrijamos o eliminemos tus datos escribiéndonos. Tratamos tu información conforme a la Ley N.° 29733, Ley de Protección de Datos Personales del Perú.
+Usamos tus datos personales y de salud (lesiones, autorización médica, medidas) solo para planificar y hacer seguimiento de tu entrenamiento o tus ejercicios correctivos. Solo los ven tú y el equipo de coaches de Gymnika. Puedes pedir que corrijamos o eliminemos tus datos escribiéndonos. Tratamos tu información conforme a la Ley N.° 29733, Ley de Protección de Datos Personales del Perú.
 
 3. Ejercicios correctivos: sesiones con tokens
-Cada sesión de terapia usa 1 token. Los tokens se compran en paquetes y se acreditan cuando el coach valida tu pago (Yape, Plin o transferencia). Cada horario tiene un aforo máximo; si está lleno, entras a la lista de espera y, si se libera un cupo, tu reserva se confirma automáticamente usando 1 token.
+Cada sesión de ejercicios correctivos usa 1 token. Los tokens se compran en paquetes y se acreditan cuando el coach valida tu pago (Yape, Plin o transferencia). Cada horario tiene un aforo máximo; si está lleno, entras a la lista de espera y, si se libera un cupo, tu reserva se confirma automáticamente usando 1 token.
 
 4. Cancelaciones
 Puedes cancelar sin costo hasta 24 horas antes del inicio de tu sesión y el token vuelve a tu saldo. Si cancelas con menos de 24 horas o no asistes, el token se pierde.
 
 5. Performance: acceso mensual
-El acceso mensual te permite asistir en los horarios de fortalecimiento durante el periodo pagado. Debes reservar tu horario en la app antes de venir; sin reserva no se registra tu entrada. Si no puedes asistir, cancela para liberar el cupo.
+El acceso mensual te permite asistir en los horarios de Performance durante el periodo pagado. Debes reservar tu horario en la app antes de venir; sin reserva no se registra tu entrada. Si no puedes asistir, cancela para liberar el cupo.
 
 6. Suscripciones
 Las suscripciones se pagan por autodébito mensual durante el plazo que contrataste (por ejemplo, 6 o 12 meses).
@@ -369,7 +369,7 @@ function sesionesHTML(rs, opts = {}){
   const { baja, propio = true } = opts;
   const prox = rs.agendadas.slice(0, 4);
   return `
-    <div class="ses-cuenta" role="group" aria-label="Sesiones de terapia">
+    <div class="ses-cuenta" role="group" aria-label="Sesiones de ejercicios correctivos">
       ${rs.debe ? `<div class="ses-n disp debe"><span class="num${baja ? " baja" : ""}"${opts.idSaldo ? ` id="${opts.idSaldo}"` : ""}>${rs.credito ? (rs.puede ? "−" + rs.puede : "0") : "−" + rs.debe}</span><span class="ses-l">Disponibles</span><span class="ses-s">${rs.credito ? "a crédito, sin reservar" : "a crédito"}</span></div>`
         : `<div class="ses-n disp"><span class="num${baja ? " baja" : ""}"${opts.idSaldo ? ` id="${opts.idSaldo}"` : ""}>${rs.disponibles}</span><span class="ses-l">Disponibles</span><span class="ses-s">por agendar</span></div>`}
       <div class="ses-n agen"><span class="num">${rs.agendadas.length}</span><span class="ses-l">Reservas</span><span class="ses-s">por hacer</span></div>
@@ -481,7 +481,7 @@ async function renderPlanAlumno(profile){
       </div>` : "";
     /* Transición: el acceso de fortalecimiento se cobra y coordina en el centro; lo habilita un master coach */
     const accionFort = cat === "transicion"
-      ? `<p class="muted trans-nota">Tu acceso a fortalecimiento lo coordina y habilita tu master coach.</p>`
+      ? `<p class="muted trans-nota">Tu acceso a Performance lo coordina y habilita tu master coach.</p>`
       : `<button type="button" class="btn-outline" id="btnComprar">${est.vigente || est.futura ? "Renovar acceso" : "Comprar acceso mensual"}</button>`;
     box.innerHTML = `
       ${terHTML}
@@ -502,8 +502,8 @@ async function renderPlanAlumno(profile){
       ${avisoComprasHTML(plan.compras)}
       ${cat === "fortalecimiento" ? `
       <div class="pedir-ter">
-        <div><p class="pedir-ter-t">¿Necesitas terapia?</p><p class="muted">Si tienes una molestia o lesión, pide sesiones de terapia 1 a 1 y un master coach te escribe para coordinar.</p></div>
-        <button type="button" class="btn-outline" id="btnPedirTerapia">Solicitar sesiones de terapia</button>
+        <div><p class="pedir-ter-t">¿Necesitas ejercicios correctivos?</p><p class="muted">Si tienes una molestia o lesión, pide sesiones de ejercicios correctivos 1 a 1 y un master coach te escribe para coordinar.</p></div>
+        <button type="button" class="btn-outline" id="btnPedirTerapia">Solicitar sesiones de ejercicios correctivos</button>
       </div>` : ""}
       ${plan.congelamientos.length ? `
       <details class="records"><summary>Congelamientos (${plan.congelamientos.length})</summary>
@@ -529,8 +529,8 @@ async function renderPlanAlumno(profile){
 /* Alumno de fortalecimiento que necesita terapia: el mensaje les llega directo a los master coach */
 function abrirSolicitudTerapia(profile){
   const propio = !paraDe(profile);
-  const d = openDialog("Solicitar sesiones de terapia", `
-    <p style="margin-top:0">Avisaremos a los master coach para que te escriban y coordinen la terapia 1 a 1${propio ? "" : " de " + esc(primerNombre(profile.nombre))}.</p>
+  const d = openDialog("Solicitar sesiones de ejercicios correctivos", `
+    <p style="margin-top:0">Avisaremos a los master coach para que te escriban y coordinen tus sesiones 1 a 1 de ejercicios correctivos${propio ? "" : " de " + esc(primerNombre(profile.nombre))}.</p>
     <label for="pedTerMsg">¿Qué molestia ${propio ? "tienes" : "tiene"}? <span class="muted">(opcional)</span></label>
     <textarea id="pedTerMsg" rows="3" maxlength="400" placeholder="Ej: me duele el hombro derecho al levantar el brazo"></textarea>
     <button type="button" class="btn-primary" id="btnEnviarPedTer">Enviar solicitud</button>
@@ -544,7 +544,7 @@ function abrirSolicitudTerapia(profile){
       <div class="done-box">
         <span class="done-icon" aria-hidden="true">✓</span>
         <h3>${r.repetida ? "Ya enviamos tu solicitud" : "Solicitud enviada"}</h3>
-        <p>${r.repetida ? "Los master coach ya la tienen. Te escribirán pronto para coordinar." : "Los master coach ya recibieron tu mensaje y te escribirán para coordinar la terapia 1 a 1."}</p>
+        <p>${r.repetida ? "Los master coach ya la tienen. Te escribirán pronto para coordinar." : "Los master coach ya recibieron tu mensaje y te escribirán para coordinar tus sesiones 1 a 1 de ejercicios correctivos."}</p>
         <button type="button" class="btn-primary" data-ok>Entendido</button>
       </div>`;
     const ok = d.el.querySelector("[data-ok]"); if(ok){ ok.onclick = d.close; ok.focus(); }
@@ -587,7 +587,7 @@ function movimientoTexto(m){
 async function abrirCompra(profile){
   if(esEquipo()){
     openDialog("Sumar sesiones o acceso", `<p style="margin-top:0">Desde el panel del equipo no se registran pagos.</p>
-      <p class="muted">Para terapia usa <strong>Ajustar</strong> en su plan para sumar sesiones. Para fortalecimiento usa <strong>Habilitar acceso</strong>.</p>`);
+      <p class="muted">Para ejercicios correctivos usa <strong>Ajustar</strong> en su plan para sumar sesiones. Para Performance usa <strong>Habilitar acceso</strong>.</p>`);
     return;
   }
   /* En transición se compran sesiones de terapia; el acceso de fortalecimiento lo habilita un master */
@@ -980,7 +980,7 @@ async function renderReservasAlumno(profile){
 /* Avisos del calendario según quién reserva: el alumno, su papá o mamá, o un master desde el panel */
 function avisoSinAccesoHTML(profile){
   if(esEquipo()) return `Su acceso no cubre este día. Habilítalo con <strong>Habilitar acceso</strong> en su plan.`;
-  if(perfilReal(profile).categoria === "transicion") return `${paraDe(profile) ? "Su" : "Tu"} acceso a fortalecimiento no cubre este día. Lo habilita el master coach.`;
+  if(perfilReal(profile).categoria === "transicion") return `${paraDe(profile) ? "Su" : "Tu"} acceso a Performance no cubre este día. Lo habilita el master coach.`;
   return `${paraDe(profile) ? "Su" : "Tu"} acceso mensual no cubre este día. <button type="button" class="link-inline" data-comprar>Renuévalo</button> para reservar.`;
 }
 function avisoSinSesionesHTML(profile, credito){

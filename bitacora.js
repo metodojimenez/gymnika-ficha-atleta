@@ -777,8 +777,8 @@ function tarjetaMiradorHTML(p){
     ${malditaChipHTML(p.atleta_id)}<p class="mir-vivo" hidden></p>
     ${tieneLesion(p.lesiones) ? `<p class="mir-lesion"><strong>Lesión:</strong> ${esc(p.lesiones)}</p>` : ""}
     ${referenciasHTML(miradorUI.hist[p.atleta_id], (miradorUI.desc || {})[p.atleta_id])}
-    <div class="mir-dolor" data-vista-dolor>${vistaDolorHTML(p.atleta_id, p.diaSesion || todayStr(), miradorUI.borradores[p.reserva_id])}</div>
     ${camposBitacoraHTML(pre, miradorUI.borradores[p.reserva_id] || {}, p.atleta_id)}
+    <div class="mir-dolor" data-vista-dolor>${vistaDolorHTML(p.atleta_id, p.diaSesion || todayStr(), miradorUI.borradores[p.reserva_id])}</div>
     <div class="mir-acc">${p.sinReserva ? `<button type="button" class="btn-link" data-mir-quitar>Quitar del Mirador</button>` : ""}<span class="mir-msg" aria-live="polite"></span><button type="button" class="btn-primary" data-guardar-mir>Guardar</button></div>
   </article>`;
 }
@@ -1020,11 +1020,13 @@ async function renderBitacoraAtleta(main, id){
       <p class="bit-maldita">${malditaChipHTML(a.id)} <button type="button" class="btn-link" id="btnMaldita">${malditasDe(a.id).length ? "Cambiar zonas malditas" : "Marcar zona maldita"}</button></p>
       ${a.categoria === "fortalecimiento" ? "" : `<div class="bit-hitos" id="bitHitos"></div>`}
       <div class="bit-head-acc"><button type="button" class="btn-primary" id="btnNuevaBit">+ Nueva entrada</button>
+        <button type="button" class="btn-outline" id="btnNuevaEval">+ Agregar evaluación</button>
         <a class="btn-outline" href="#/atleta/${encodeURIComponent(a.id)}">Ver ficha</a></div></header>
     <div class="seg bit-tabs" role="tablist" aria-label="Secciones de la bitácora">
       <button type="button" role="tab" data-bit-tab="sesiones" aria-selected="true">Sesiones</button>
       <button type="button" role="tab" data-bit-tab="consejos" aria-selected="false">Consejos al atleta</button>
       <button type="button" role="tab" data-bit-tab="internos" aria-selected="false">Descubrimientos clave</button>
+      <button type="button" role="tab" data-bit-tab="evals" aria-selected="false">Evaluaciones</button>
       <button type="button" role="tab" data-bit-tab="externos" aria-selected="false">Fuera de Gymnika</button>
     </div>
     <section class="panel span-12" data-bit-panel="sesiones" aria-labelledby="bitHist"><div class="panel-head"><h2 id="bitHist">Historial de sesiones</h2><span class="muted" id="bitCuenta"></span></div>
@@ -1034,9 +1036,12 @@ async function renderBitacoraAtleta(main, id){
       <div id="bitConsejos"><div class="skel skel-block"></div></div></section>
     <section class="panel span-12" data-bit-panel="internos" hidden aria-labelledby="bitInt"><div class="panel-head"><h2 id="bitInt">Descubrimientos clave</h2><span class="muted">Solo los ve el equipo</span></div>
       <div id="bitInternos"><div class="skel skel-block"></div></div></section>
+    <section class="panel span-12" data-bit-panel="evals" hidden aria-labelledby="bitEv"><div class="panel-head"><h2 id="bitEv">Evaluaciones</h2><span class="muted">Solo las ve el equipo</span></div>
+      <div id="bitEvals"><div class="skel skel-block"></div></div></section>
     <section class="panel span-12" data-bit-panel="externos" hidden aria-labelledby="bitExt"><div class="panel-head"><h2 id="bitExt">Entrenamiento fuera de Gymnika</h2><span class="muted">Del reloj o anotado a mano</span></div>
       <div id="bitExternos"><div class="skel skel-block"></div></div></section></div>`;
   document.getElementById("btnNuevaBit").onclick = ()=> abrirEntradaBitacora(a);
+  document.getElementById("btnNuevaEval").onclick = ()=> abrirEvaluacion(a);
   pintarHitosCoach(document.getElementById("bitHitos"), a.id);
   document.getElementById("btnMaldita").onclick = ()=> abrirSilueta({ eyebrow: "Ficha · zona maldita", titulo: "Zona maldita de " + (primerNombre(a.nombre) || "este atleta"),
     malditas: malditasDe(a.id), onMaldita: async (nombres)=>{
@@ -1048,8 +1053,127 @@ async function renderBitacoraAtleta(main, id){
     main.querySelectorAll("[data-bit-tab]").forEach(x => x.setAttribute("aria-selected", String(x === b)));
     main.querySelectorAll("[data-bit-panel]").forEach(p => { p.hidden = p.dataset.bitPanel !== b.dataset.bitTab; });
   }; });
-  await Promise.all([pintarHistorial(id), pintarNotasHistorial(a, "consejos"), pintarNotasHistorial(a, "internos"),
+  await Promise.all([pintarHistorial(id), pintarNotasHistorial(a, "consejos"), pintarNotasHistorial(a, "internos"), pintarEvaluaciones(a),
     renderExternos(document.getElementById("bitExternos"), a.id, { esCoach: true })]);
+}
+/* ---------- Evaluaciones ----------
+   Cada evaluación de la persona queda en su bitácora: con fotos de la hoja de evaluación, o llenando sus valores aquí mismo.
+   EVAL_PREGUNTAS es la lista de preguntas de la evaluación (clave, etiqueta, tipo "texto" | "numero" | "escala"); lo que se llena va en evaluaciones.valores. */
+const EVAL_PREGUNTAS = [];
+function evalCampoHTML(q, v){
+  const id = "ev_" + q.clave, val = v === undefined || v === null ? "" : v;
+  if(q.tipo === "escala") return `<fieldset class="bit-dolor"><legend>${esc(q.etiqueta)}</legend><div class="burbujas">${[0,1,2,3,4,5,6,7,8,9,10].map(n =>
+    `<label class="burbuja"><input type="radio" name="${id}" value="${n}"${String(val) === String(n) ? " checked" : ""}><span>${n}</span></label>`).join("")}</div></fieldset>`;
+  if(q.tipo === "numero") return `<label for="${id}">${esc(q.etiqueta)}${q.unidad ? ` <span class="muted">(${esc(q.unidad)})</span>` : ""}</label><input type="number" inputmode="decimal" step="any" id="${id}" data-eval="${esc(q.clave)}" value="${esc(val)}">`;
+  return `<label for="${id}">${esc(q.etiqueta)}</label><textarea id="${id}" data-eval="${esc(q.clave)}" rows="2" maxlength="600">${esc(val)}</textarea>`;
+}
+function abrirEvaluacion(a, previa){
+  const dlg = openDialog(previa ? "Editar evaluación" : "Evaluación · " + primerNombre(a.nombre), `
+    <p class="muted" style="margin-top:0">Sube una foto de la hoja de evaluación o llena sus valores aquí. Solo la ve el equipo.</p>
+    <label for="evDia">Día de la evaluación</label>
+    <input type="date" id="evDia" value="${esc((previa && previa.fecha) || todayStr())}" max="${todayStr()}">
+    <div class="bit-fotos-campo"><p class="bit-fotos-tit">Fotos de la evaluación</p>
+      <div class="fotos-previa" id="evPrevia">${((previa && previa._fotos) || []).map(f => `<div class="foto-mini" data-ev-path="${esc(f.path)}"><img src="${esc(f.url || "")}" alt="Foto guardada"><button type="button" class="foto-quitar" data-ev-quitar aria-label="Quitar foto">✕</button></div>`).join("")}</div>
+      <div class="foto-botones">
+        <label class="btn-outline sm foto-add"><span aria-hidden="true">📷</span> Tomar foto<input type="file" accept="image/*" capture="environment" data-ev-fotos class="sr-only"></label>
+        <label class="btn-outline sm foto-add"><span aria-hidden="true">🖼️</span> Elegir de la galería<input type="file" accept="image/*" multiple data-ev-fotos class="sr-only"></label>
+      </div></div>
+    ${EVAL_PREGUNTAS.length ? `<div class="eval-preguntas">${EVAL_PREGUNTAS.map(q => evalCampoHTML(q, previa && previa.valores ? previa.valores[q.clave] : undefined)).join("")}</div>` : ""}
+    <label for="evNotas">${EVAL_PREGUNTAS.length ? "Observaciones" : "Valores y observaciones de la evaluación"}</label>
+    <textarea id="evNotas" rows="5" maxlength="4000" placeholder="Ej: movilidad de cadera, fuerza, pruebas que se hicieron y sus resultados.">${esc((previa && previa.notas) || "")}</textarea>
+    <div id="evMsg" aria-live="polite"></div>
+    <button type="button" class="btn-primary" id="btnGuardarEval">Guardar evaluación</button>`);
+  dlg.el.classList.add("bit-dialog");
+  const nuevas = [], quitar = [];
+  const previaBox = dlg.el.querySelector("#evPrevia");
+  dlg.el.querySelectorAll("[data-ev-fotos]").forEach(inp => { inp.onchange = ()=>{
+    [...inp.files].forEach(f => {
+      const i = nuevas.push(f) - 1, url = URL.createObjectURL(f);
+      previaBox.insertAdjacentHTML("beforeend", `<div class="foto-mini" data-ev-nueva="${i}"><img src="${url}" alt="Foto por subir"><button type="button" class="foto-quitar" data-ev-quitar aria-label="Quitar foto">✕</button></div>`);
+    });
+    inp.value = "";
+  }; });
+  previaBox.onclick = (e)=>{
+    const b = e.target.closest("[data-ev-quitar]"); if(!b) return;
+    const m = b.closest(".foto-mini");
+    if(m.dataset.evNueva !== undefined) nuevas[Number(m.dataset.evNueva)] = null; else quitar.push(m.dataset.evPath);
+    m.remove();
+  };
+  const btn = dlg.el.querySelector("#btnGuardarEval");
+  btn.onclick = ()=> withBusy(btn, "Guardando…", async ()=>{
+    const msg = dlg.el.querySelector("#evMsg");
+    const fecha = dlg.el.querySelector("#evDia").value || todayStr();
+    const notas = dlg.el.querySelector("#evNotas").value.trim();
+    const valores = {};
+    EVAL_PREGUNTAS.forEach(q => {
+      const el = q.tipo === "escala" ? dlg.el.querySelector(`input[name="ev_${q.clave}"]:checked`) : dlg.el.querySelector(`[data-eval="${q.clave}"]`);
+      const v = el ? String(el.value).trim() : "";
+      if(v !== "") valores[q.clave] = q.tipo === "texto" || !q.tipo ? v : Number(v);
+    });
+    const porSubir = nuevas.filter(Boolean);
+    const quedan = ((previa && previa.fotos) || []).filter(p => !quitar.includes(p));
+    if(fecha > todayStr()){ showMsg(msg, "error", "El día de la evaluación no puede ser futuro."); return; }
+    if(!porSubir.length && !quedan.length && !notas && !Object.keys(valores).length){ showMsg(msg, "error", "Agrega una foto o escribe los valores de la evaluación."); return; }
+    if(porSubir.length + quedan.length > 20){ showMsg(msg, "error", "Máximo 20 fotos por evaluación."); return; }
+    let id = previa && previa.id;
+    if(!id){
+      const { data, error } = await sb.from("evaluaciones").insert({ atleta_id: a.id, fecha, notas: notas || null, valores }).select("id").single();
+      if(error){ showMsg(msg, "error", errorES(error)); return; }
+      id = data.id;
+    }
+    const paths = quedan.slice(); let fallas = 0;
+    for(let i = 0; i < porSubir.length; i++){
+      const listo = await prepararFoto(porSubir[i]);
+      const ext = listo.type === "image/jpeg" ? "jpg" : ((porSubir[i].name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg");
+      const path = `${a.id}/eval-${id}/${Date.now()}-${i}.${ext}`;
+      const { error: e1 } = await sb.storage.from("bitacora").upload(path, listo, { contentType: listo.type || "image/jpeg", upsert: false });
+      if(e1){ console.error(e1); fallas++; } else paths.push(path);
+    }
+    const { error: e2 } = await sb.from("evaluaciones").update({ fecha, notas: notas || null, valores, fotos: paths }).eq("id", id);
+    if(e2){ showMsg(msg, "error", errorES(e2)); return; }
+    if(quitar.length) await sb.storage.from("bitacora").remove(quitar);
+    dlg.close();
+    await pintarEvaluaciones(a);
+    const tab = document.querySelector('[data-bit-tab="evals"]'); if(tab) tab.click();
+    if(fallas) openDialog("Faltaron fotos", `<p>La evaluación se guardó, pero ${fallas === 1 ? "una foto no subió" : fallas + " fotos no subieron"}. Ábrela con «Editar» y vuelve a agregarlas.</p>`);
+  });
+}
+async function pintarEvaluaciones(a){
+  const box = document.getElementById("bitEvals");
+  if(!box) return;
+  const { data, error } = await sb.from("evaluaciones").select("id, fecha, notas, valores, fotos, autor_id, autor_nombre, created_at").eq("atleta_id", a.id)
+    .order("fecha", { ascending: false }).order("created_at", { ascending: false }).limit(200);
+  if(error){ box.innerHTML = `<p class="msg error">No se pudieron cargar las evaluaciones. ${esc(errorES(error))}</p>`; return; }
+  const lista = data || [], paths = lista.flatMap(e => e.fotos || []), url = {};
+  if(paths.length){
+    const { data: urls } = await sb.storage.from("bitacora").createSignedUrls(paths, 3600);
+    (urls || []).forEach(u => { if(u && u.signedUrl) url[u.path] = u.signedUrl; });
+  }
+  lista.forEach(e => { e._fotos = (e.fotos || []).map(p => ({ path: p, url: url[p] || null })); });
+  const puede = (e)=> esMaster() || e.autor_id === state.profile.id;
+  box.innerHTML = lista.length ? lista.map(e => `<article class="eval-item" data-eval-id="${esc(e.id)}">
+      <header class="eval-head"><h3>${esc(mayuscula(fechaLarga(e.fecha)))}${e.fecha.slice(0, 4) !== todayStr().slice(0, 4) ? " " + e.fecha.slice(0, 4) : ""}</h3>
+        <span class="muted">por ${esc(primerNombre(e.autor_nombre || "") || "el equipo")}</span></header>
+      ${EVAL_PREGUNTAS.filter(q => e.valores && e.valores[q.clave] !== undefined).length ? `<dl class="eval-valores">${EVAL_PREGUNTAS.filter(q => e.valores[q.clave] !== undefined).map(q =>
+        `<div><dt>${esc(q.etiqueta)}</dt><dd>${esc(e.valores[q.clave])}${q.unidad ? " " + esc(q.unidad) : ""}</dd></div>`).join("")}</dl>` : ""}
+      ${e.notas ? `<p class="eval-notas">${esc(e.notas)}</p>` : ""}
+      ${e._fotos.length ? `<div class="bit-fotos">${e._fotos.map(f => f.url ? `<button type="button" class="foto-mini" data-ver-foto="${esc(f.url)}" aria-label="Ver foto de la evaluación"><img src="${esc(f.url)}" alt="Foto de la evaluación" loading="lazy"></button>` : "").join("")}</div>` : ""}
+      ${puede(e) ? `<p class="eval-acc"><button type="button" class="btn-link" data-eval-editar>Editar</button> <button type="button" class="btn-link danger" data-eval-borrar>Borrar</button></p>` : ""}
+    </article>`).join("") : emptyHTML("Todavía no hay evaluaciones. Usa «+ Agregar evaluación» para subir una foto o escribir sus valores.");
+  box.querySelectorAll("[data-ver-foto]").forEach(b => { b.onclick = ()=> verFoto(b.dataset.verFoto); });
+  box.querySelectorAll("[data-eval-editar]").forEach(b => { b.onclick = ()=> abrirEvaluacion(a, lista.find(e => e.id === b.closest("[data-eval-id]").dataset.evalId)); });
+  box.querySelectorAll("[data-eval-borrar]").forEach(b => { b.onclick = ()=>{
+    const e = lista.find(x => x.id === b.closest("[data-eval-id]").dataset.evalId);
+    const d = openDialog("Borrar evaluación", `<p style="margin-top:0">Se borra la evaluación del ${esc(fechaLarga(e.fecha).toLowerCase())} con sus fotos. No se puede deshacer.</p>
+      <div id="evBorrarMsg" aria-live="polite"></div><button type="button" class="btn-danger" id="btnEvBorrar">Sí, borrar</button>`);
+    const bb = d.el.querySelector("#btnEvBorrar");
+    bb.onclick = ()=> withBusy(bb, "Borrando…", async ()=>{
+      const { error: er } = await sb.from("evaluaciones").delete().eq("id", e.id);
+      if(er){ showMsg(d.el.querySelector("#evBorrarMsg"), "error", errorES(er)); return; }
+      if((e.fotos || []).length) await sb.storage.from("bitacora").remove(e.fotos);
+      d.close(); await pintarEvaluaciones(a);
+    });
+  }; });
 }
 /* Consejos al atleta (profiles.consejos_coach) y comentarios internos (ficha_interna.comentarios):
    cada vez que se guarda uno nuevo, la base lo deja en su historial con autor y fecha */
@@ -1680,7 +1804,7 @@ async function verAsistenciaFort(dlg, silencioso){
   miradorUI.asis = clases;
   if(!clases.length){
     dlg.querySelector("#mirTitulo").textContent = "Asistencia · Performance";
-    caja.innerHTML = `<div class="mir-vacio"><p class="empty-title">Nadie reservó hoy</p><p class="muted">Cuando alguien reserve una clase de fortalecimiento de hoy, aparecerá aquí.</p></div>`;
+    caja.innerHTML = `<div class="mir-vacio"><p class="empty-title">Nadie reservó hoy</p><p class="muted">Cuando alguien reserve una clase de Performance de hoy, aparecerá aquí.</p></div>`;
     return;
   }
   /* Por defecto, la clase en curso; si no, la más cercana a esta hora */
@@ -1694,7 +1818,7 @@ async function verAsistenciaFort(dlg, silencioso){
   const vino = c.lista.filter(r => r.estado === "asistio").length;
   dlg.querySelector("#mirTitulo").textContent = `Asistencia · ${horaDe(c.inicio)}`;
   caja.innerHTML = `
-    <div class="asis-clases" role="group" aria-label="Clase de fortalecimiento">${clases.map(x =>
+    <div class="asis-clases" role="group" aria-label="Clase de Performance">${clases.map(x =>
       `<button type="button" class="num" data-asis-clase="${esc(x.inicio)}" aria-pressed="${x === c}">${esc(horaDe(x.inicio))} <span class="muted">${x.lista.filter(r => r.estado === "asistio").length}/${x.lista.length}</span></button>`).join("")}</div>
     <p class="mir-hora-res muted">${vino} de ${plural(c.lista.length, "reservado", "reservados")} ${vino === 1 ? "asistió" : "asistieron"}.</p>
     <ul class="asis-lista">${c.lista.map(filaAsistenciaHTML).join("")}</ul>

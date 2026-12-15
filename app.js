@@ -1391,7 +1391,7 @@ async function refreshCoachAside(){
   const est = macrocicloEstado();
   const secciones = seccionesPermitidas();
   aside.innerHTML = `
-    ${area === "terapia" ? `<div class="aside-week"><span class="week-num num" aria-hidden="true">T</span><div><div style="font-weight:700">Coach de terapia</div><div class="muted">Ves a los pacientes de terapia</div></div></div>` : `
+    ${area === "terapia" ? `<div class="aside-week"><span class="week-num num" aria-hidden="true">T</span><div><div style="font-weight:700">Coach de ejercicios correctivos</div><div class="muted">Ves a los pacientes de ejercicios correctivos</div></div></div>` : `
     <div class="aside-week">
       <span class="week-num num">${est.antes ? "—" : est.semana}</span>
       <div>

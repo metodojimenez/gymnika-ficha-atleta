@@ -145,7 +145,7 @@ async function renderPlanCoach(profile){
     ${master ? `
     ${conAcceso ? `<details class="acceso-ext"${bienvenida ? " open" : ""}><summary>Extender acceso</summary>` : ""}
     <div class="acceso-adj">
-      ${conAcceso ? `<p class="muted" style="margin-top:0">Suma días a partir de cuando termina el acceso actual.</p>` : `<p class="acceso-adj-t">Habilitar acceso${cat === "transicion" ? " a fortalecimiento" : ""}</p>`}
+      ${conAcceso ? `<p class="muted" style="margin-top:0">Suma días a partir de cuando termina el acceso actual.</p>` : `<p class="acceso-adj-t">Habilitar acceso${cat === "transicion" ? " a Performance" : ""}</p>`}
       <div class="inline-add">
         <div><label for="accDesde" style="margin-top:0">Desde</label><input type="date" id="accDesde" value="${esc(est.finTotal && est.finTotal >= hoy ? fechaISO(sumarDias(parseFecha(est.finTotal), 1)) : hoy)}"></div>
         <div><label for="accDias" style="margin-top:0">Días</label><input type="number" id="accDias" inputmode="numeric" min="1" max="400" value="30"></div>
@@ -911,7 +911,7 @@ async function renderCoachAjustes(main){
         <textarea id="ajTerminos" rows="10">${esc(aj.terminos || TERMINOS_BORRADOR)}</textarea>
         <button type="button" class="btn-primary" id="btnGuardarTerminos">Guardar términos</button><div id="termMsg" aria-live="polite"></div>
       </section>
-      <section class="panel span-12" aria-labelledby="hAccesos"><div class="panel-head"><h2 id="hAccesos">Acceso de fortalecimiento</h2><span class="muted">Habilita o extiende el acceso de cada alumno</span></div>
+      <section class="panel span-12" aria-labelledby="hAccesos"><div class="panel-head"><h2 id="hAccesos">Acceso de Performance</h2><span class="muted">Habilita o extiende el acceso de cada alumno</span></div>
         <div class="acc-filtros">
           <input type="search" id="accBuscar" placeholder="Buscar alumno" aria-label="Buscar alumno">
           <select id="accFiltro" aria-label="Qué alumnos mostrar"><option value="">Todos</option><option value="sin">Sin acceso o vencido</option><option value="vence">Vence en 7 días o menos</option><option value="activo">Con acceso</option></select>
@@ -1250,7 +1250,7 @@ async function renderCoachComunicados(main){
   const area = areaCoach();
   const { data: comunicados, error } = await sb.from("comunicados").select("*").order("created_at", { ascending: false }).limit(30);
   const destinos = area ? [[area, `Alumnos de ${CATEGORIAS[area].nombre.toLowerCase()}`]]
-    : [["todos", "Todos los alumnos"], ["terapia", "Solo terapia"], ["fortalecimiento", "Solo fortalecimiento"]];
+    : [["todos", "Todos los alumnos"], ["terapia", "Solo ejercicios correctivos"], ["fortalecimiento", "Solo Performance"]];
   const puedeBorrar = (c)=> esMaster() || c.autor === state.profile.id;
   main.innerHTML = `<div class="detail"><header class="detail-head">
     <a class="back" href="#/">← Atletas</a>
@@ -1323,7 +1323,7 @@ async function renderCoachResumen(main){
     statTile("Performance activos", `<span class="num">${r.activos_fortalecimiento || 0}</span>`, "con acceso vigente hoy"),
     statTile("Ejercicios correctivos activos", `<span class="num">${r.activos_terapia || 0}</span>`, "con sesiones o reserva cercana"),
     statTile("Nuevos en el mes", `<span class="num">${(nuevos.terapia || 0) + (nuevos.fortalecimiento || 0)}</span>`,
-      `${nuevos.terapia || 0} terapia · ${nuevos.fortalecimiento || 0} fortalecimiento`),
+      `${nuevos.terapia || 0} ejercicios correctivos · ${nuevos.fortalecimiento || 0} Performance`),
     statTile("Asistencias del mes", `<span class="num">${r.asistencias_mes || 0}</span>`, "llegadas registradas")
   ];
   const oc = r.ocupacion || [];
@@ -1350,7 +1350,7 @@ async function renderCoachResumen(main){
 
 /* ====================== MASTER: EQUIPO ======================
    Cada persona crea su cuenta en la app (Registrarme) y un master le asigna su rol aquí. */
-const ROL_OPCIONES = [["coach", "Master coach"], ["coach_general", "Lead coach (terapia y fortalecimiento)"], ["coach_terapia", "Coach de terapia"], ["coach_fortalecimiento", "Coach de fortalecimiento"]];
+const ROL_OPCIONES = [["coach", "Master coach"], ["coach_general", "Lead coach (ejercicios correctivos y Performance)"], ["coach_terapia", "Coach de ejercicios correctivos"], ["coach_fortalecimiento", "Coach de Performance"]];
 function rolSelectHTML(id, actual, conQuitar){
   return `<select data-rol-de="${esc(id)}" aria-label="Rol">
     ${actual === "atleta" || !actual ? `<option value="" selected>Elegir rol…</option>` : ""}
@@ -1362,7 +1362,7 @@ async function renderCoachEquipo(main){
   main.innerHTML = `<div class="detail"><header class="detail-head">
     <a class="back" href="#/">← Atletas</a>
     <p class="eyebrow">Solo master coach</p><h1>Equipo</h1>
-    <p class="lede" style="margin-top:6px">El master ve todo y administra pagos, ajustes y el equipo. El lead coach ve terapia y fortalecimiento, sin pagos ni administración. El coach de terapia y el de fortalecimiento solo ven a los alumnos de su área.</p></header>
+    <p class="lede" style="margin-top:6px">El master ve todo y administra pagos, ajustes y el equipo. El lead coach ve ejercicios correctivos y Performance, sin pagos ni administración. El coach de ejercicios correctivos y el de Performance solo ven a los alumnos de su área.</p></header>
     <div class="grid">
       <section class="panel span-12"><div class="panel-head"><h2>Equipo actual</h2><span class="muted" id="eqCount"></span></div>
         <div id="eqLista"><div class="skel skel-block"></div></div></section>
@@ -1543,7 +1543,7 @@ async function pintarAccesosAjustes(){
         <a class="btn-link" href="#/atleta/${encodeURIComponent(r.a.id)}">Ficha</a>
         <button type="button" class="${r.con ? "btn-outline" : "btn-primary"} sm" data-acc-hab="${esc(r.a.id)}">${r.con ? "Extender" : "Habilitar"}</button>
       </li>`).join("")}</ul>`
-      : emptyHTML(filas.length ? "Nadie coincide con el filtro." : "Todavía no hay alumnos de fortalecimiento.");
+      : emptyHTML(filas.length ? "Nadie coincide con el filtro." : "Todavía no hay alumnos de Performance.");
     box.querySelectorAll("[data-acc-hab]").forEach(b => { b.onclick = ()=> abrirHabilitarAcceso(filas.find(r => r.a.id === b.dataset.accHab)); });
   };
   pintar();
