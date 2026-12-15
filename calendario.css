@@ -1728,3 +1728,5 @@ body:has(.instalar) .chat-fab{ display:none; }
 .eval-valores dd{margin:0;font-weight:600}
 .eval-acc{margin:8px 0 0;display:flex;gap:16px}
 .eval-preguntas{display:grid;gap:10px;margin:12px 0}
+.eval-ya{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;border:1px solid #BFE0CB;background:#EAF6EE;color:#1F6B3F;font:inherit;font-weight:600;cursor:pointer}
+.eval-ya[hidden]{display:none}

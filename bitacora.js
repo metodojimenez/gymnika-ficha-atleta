@@ -1020,7 +1020,8 @@ async function renderBitacoraAtleta(main, id){
       <p class="bit-maldita">${malditaChipHTML(a.id)} <button type="button" class="btn-link" id="btnMaldita">${malditasDe(a.id).length ? "Cambiar zonas malditas" : "Marcar zona maldita"}</button></p>
       ${a.categoria === "fortalecimiento" ? "" : `<div class="bit-hitos" id="bitHitos"></div>`}
       <div class="bit-head-acc"><button type="button" class="btn-primary" id="btnNuevaBit">+ Nueva entrada</button>
-        <button type="button" class="btn-outline" id="btnNuevaEval">+ Agregar evaluación</button>
+        <button type="button" class="btn-outline" id="btnNuevaEval" hidden>+ Agregar evaluación</button>
+        <button type="button" class="eval-ya" id="evalYa" hidden><span aria-hidden="true">✓</span> Ya cuenta con una evaluación guardada</button>
         <a class="btn-outline" href="#/atleta/${encodeURIComponent(a.id)}">Ver ficha</a></div></header>
     <div class="seg bit-tabs" role="tablist" aria-label="Secciones de la bitácora">
       <button type="button" role="tab" data-bit-tab="sesiones" aria-selected="true">Sesiones</button>
@@ -1042,6 +1043,7 @@ async function renderBitacoraAtleta(main, id){
       <div id="bitExternos"><div class="skel skel-block"></div></div></section></div>`;
   document.getElementById("btnNuevaBit").onclick = ()=> abrirEntradaBitacora(a);
   document.getElementById("btnNuevaEval").onclick = ()=> abrirEvaluacion(a);
+  document.getElementById("evalYa").onclick = ()=>{ const t = main.querySelector('[data-bit-tab="evals"]'); t.click(); t.scrollIntoView({ block: "nearest" }); };
   pintarHitosCoach(document.getElementById("bitHitos"), a.id);
   document.getElementById("btnMaldita").onclick = ()=> abrirSilueta({ eyebrow: "Ficha · zona maldita", titulo: "Zona maldita de " + (primerNombre(a.nombre) || "este atleta"),
     malditas: malditasDe(a.id), onMaldita: async (nombres)=>{
@@ -1145,6 +1147,9 @@ async function pintarEvaluaciones(a){
     .order("fecha", { ascending: false }).order("created_at", { ascending: false }).limit(200);
   if(error){ box.innerHTML = `<p class="msg error">No se pudieron cargar las evaluaciones. ${esc(errorES(error))}</p>`; return; }
   const lista = data || [], paths = lista.flatMap(e => e.fotos || []), url = {};
+  /* Quien ya tiene una evaluación guardada no vuelve a ver «Agregar evaluación»: se le avisa que ya cuenta con una (se edita desde la pestaña) */
+  const bNueva = document.getElementById("btnNuevaEval"), bYa = document.getElementById("evalYa");
+  if(bNueva && bYa){ bNueva.hidden = lista.length > 0; bYa.hidden = !lista.length; }
   if(paths.length){
     const { data: urls } = await sb.storage.from("bitacora").createSignedUrls(paths, 3600);
     (urls || []).forEach(u => { if(u && u.signedUrl) url[u.path] = u.signedUrl; });
@@ -1159,7 +1164,7 @@ async function pintarEvaluaciones(a){
       ${e.notas ? `<p class="eval-notas">${esc(e.notas)}</p>` : ""}
       ${e._fotos.length ? `<div class="bit-fotos">${e._fotos.map(f => f.url ? `<button type="button" class="foto-mini" data-ver-foto="${esc(f.url)}" aria-label="Ver foto de la evaluación"><img src="${esc(f.url)}" alt="Foto de la evaluación" loading="lazy"></button>` : "").join("")}</div>` : ""}
       ${puede(e) ? `<p class="eval-acc"><button type="button" class="btn-link" data-eval-editar>Editar</button> <button type="button" class="btn-link danger" data-eval-borrar>Borrar</button></p>` : ""}
-    </article>`).join("") : emptyHTML("Todavía no hay evaluaciones. Usa «+ Agregar evaluación» para subir una foto o escribir sus valores.");
+    </article>`).join("") : emptyHTML("Todavía no tiene evaluación. Usa «+ Agregar evaluación» para subir una foto o escribir sus valores.");
   box.querySelectorAll("[data-ver-foto]").forEach(b => { b.onclick = ()=> verFoto(b.dataset.verFoto); });
   box.querySelectorAll("[data-eval-editar]").forEach(b => { b.onclick = ()=> abrirEvaluacion(a, lista.find(e => e.id === b.closest("[data-eval-id]").dataset.evalId)); });
   box.querySelectorAll("[data-eval-borrar]").forEach(b => { b.onclick = ()=>{
