@@ -101,7 +101,7 @@ function zonaLlegadaHTML(pre, k, z = {}, maldita = false){
   const otra = z.zona && !ZONAS_DOLOR.includes(z.zona);
   const picos = picosLimpios(z.picos);
   return `<div class="zona-row${maldita ? " es-maldita" : ""}" data-z="${k}"${maldita ? " data-maldita" : ""}${Object.keys(picos).length ? ` data-picos="${esc(JSON.stringify(picos))}"` : ""}>
-    ${maldita ? `<p class="zona-maldita-tag">Zona maldita · márcala siempre, aunque sea 0</p>` : ""}
+    ${maldita ? `<p class="zona-maldita-tag">Zona maldita · si no marcas nada se guarda como 0</p>` : ""}
     <div class="zona-top">
       <label class="sr-only" for="${pre}zsel${k}">Zona de dolor</label>
       <select id="${pre}zsel${k}" data-zona-sel>
@@ -423,6 +423,14 @@ function malditasSinMarcar(box, pre){
   return [...box.querySelectorAll('[data-lista="llegada"] .zona-row[data-maldita]')]
     .filter(row => !box.querySelector(`input[name="${pre}zi${row.dataset.z}"]:checked`)).map(row => nombreFila(row) || "zona maldita");
 }
+/* Si no se especifica el dolor de llegada de una zona maldita, se guarda como 0: así su gráfica siempre tiene valor */
+function malditasEnCero(box, pre){
+  box.querySelectorAll('[data-lista="llegada"] .zona-row[data-maldita]').forEach(row => {
+    if(box.querySelector(`input[name="${pre}zi${row.dataset.z}"]:checked`)) return;
+    const cero = box.querySelector(`input[name="${pre}zi${row.dataset.z}"][value="0"]`);
+    if(cero) cero.checked = true;
+  });
+}
 const avisoMalditas = (faltan)=> `Falta el dolor de llegada de ${faltan.length === 1 ? "la zona maldita" : "las zonas malditas"}: ${faltan.join(", ")}. Si llegó sin dolor, marca 0.`;
 /* Dolor por zona para el historial: «Rodilla derecha 7 → 3» */
 function dolorZonasHTML(b){
@@ -463,6 +471,9 @@ function seriesDolor(entradas, malditas){
       });
     });
   });
+  /* Zona maldita sin dato en un día de sesión: se toma como 0, para que su curva tenga valor todos los días de sesión */
+  const sesiones = [...new Set((entradas || []).filter(b => b && b.fecha).map(b => b.fecha))];
+  mapa.forEach(s => { if(s.maldita) sesiones.forEach(f => { if(!(s.pts.get(f) || {}).sesion) s.pts.set(f, { v: 0, sesion: true, implicito: true, salida: null, nota: "", notaSalida: "", autor: "", comoLlego: "", hallazgo: "", pendiente: "" }); }); });
   return [...mapa.values()].map((s, i) => ({ nombre: s.nombre, maldita: s.maldita, color: COLORES_DOLOR[i % COLORES_DOLOR.length],
     pts: [...s.pts].map(([dia, p]) => ({ dia, ...p })).sort((a, b) => a.dia.localeCompare(b.dia)) }));
 }
@@ -502,7 +513,7 @@ function graficaDolorHTML(series, desde, hasta, opt = {}){
   const fila = (t, v)=> v ? `<p><b>${esc(t)}:</b> ${esc(corta(v))}</p>` : "";
   const resumen = (s, p)=> `<p class="gd-tip-zona"><i style="background:${s.color}"></i>${esc(s.nombre)}${s.maldita ? ` <span class="gd-maldita">zona maldita</span>` : ""}</p>
     <p class="gd-tip-fecha">${esc(mayuscula(fechaLarga(p.dia)))}${p.dia.slice(0, 4) !== todayStr().slice(0, 4) ? " " + p.dia.slice(0, 4) : ""} · ${p.sesion ? (p.enCurso ? "sesión de ahora" : "día de sesión") : "día sin sesión"}</p>
-    <p class="gd-tip-valor"><span class="dolor-pill b-${nivelDolor(p.v)}">${p.sesion ? "Llegó con" : "Pico del día"} <strong>${p.v}</strong> · ${esc(rangoDolor(p.v).toLowerCase())}</span>${p.sesion && p.salida !== null ? ` <span aria-hidden="true">→</span> <span class="dolor-pill b-${nivelDolor(p.salida)}">Se fue con <strong>${p.salida}</strong></span>` : ""}</p>
+    <p class="gd-tip-valor"><span class="dolor-pill b-${nivelDolor(p.v)}">${p.implicito ? "Sin especificar · se toma como" : p.sesion ? "Llegó con" : "Pico del día"} <strong>${p.v}</strong> · ${esc(rangoDolor(p.v).toLowerCase())}</span>${p.sesion && p.salida !== null ? ` <span aria-hidden="true">→</span> <span class="dolor-pill b-${nivelDolor(p.salida)}">Se fue con <strong>${p.salida}</strong></span>` : ""}</p>
     ${p.sesion ? fila("Al llegar", p.nota) + fila("Al irse", p.notaSalida) + fila("Cómo llegó", p.comoLlego) + fila("Hallazgos clave", p.hallazgo) + fila("Pendientes", p.pendiente) + (p.autor ? `<p class="gd-tip-autor">Bitácora de ${esc(primerNombre(p.autor))}</p>` : "")
       : `<p class="gd-tip-autor">Anotado como pico del dolor en la sesión del ${esc(fmtFecha(p.anotado))}</p>`}`;
   const svg = `<svg class="gd-svg" viewBox="0 0 ${W} ${H}" style="min-width:${dias <= 10 ? 0 : W}px" role="img" aria-label="${esc(opt.titulo || "Gráfica del dolor")}">
@@ -924,13 +935,7 @@ async function guardarTarjeta(dlg, card, btn){
   const p = miradorUI.pend.find(x => x.reserva_id === reserva);
   if(!p) return;
   const msg = card.querySelector(".mir-msg");
-  const faltan = malditasSinMarcar(card, card.dataset.pre);
-  if(faltan.length){
-    msg.textContent = avisoMalditas(faltan);
-    card.addEventListener("change", ()=>{ if(!malditasSinMarcar(card, card.dataset.pre).length) msg.textContent = ""; });
-    card.querySelector(".zona-row[data-maldita]")?.scrollIntoView({ block: "center", behavior: "smooth" });
-    return;
-  }
+  malditasEnCero(card, card.dataset.pre);
   await withBusy(btn, "Guardando…", async ()=>{
     const { data: nueva, error } = await guardarBitacoraSegura((d)=> sb.from("bitacora").insert({ atleta_id: p.atleta_id, reserva_id: p.sinReserva ? null : reserva, ...(p.sinReserva && p.diaSesion ? { fecha: p.diaSesion } : {}), ...d }).select("id").single(), leerCampos(card, card.dataset.pre));
     if(error && !/23505|duplicate|unique/i.test((error.code || "") + " " + (error.message || ""))){ msg.textContent = errorES(error); return; }
@@ -1074,6 +1079,9 @@ function abrirEvaluacion(a, previa){
     <p class="muted" style="margin-top:0">Sube una foto de la hoja de evaluación o llena sus valores aquí. Solo la ve el equipo.</p>
     <label for="evDia">Día de la evaluación</label>
     <input type="date" id="evDia" value="${esc((previa && previa.fecha) || todayStr())}" max="${todayStr()}">
+    <div class="eval-maldita"><p class="bit-fotos-tit">Zona maldita <span class="muted">· la zona principal de dolor (puede tener varias)</span></p>
+      <p class="eval-maldita-fila">${malditaChipHTML(a.id)} <button type="button" class="btn-outline sm" data-ficha-maldita="${esc(a.id)}">${malditasDe(a.id).length ? "Cambiar zonas malditas" : "+ Agregar zona maldita"}</button></p>
+      <p class="muted eval-maldita-ayuda">Queda en su ficha: cada vez que llegue, el Mirador ya trae su zona maldita lista para marcar el dolor. Si un día no se marca, se guarda como 0.</p></div>
     <div class="bit-fotos-campo"><p class="bit-fotos-tit">Fotos de la evaluación</p>
       <div class="fotos-previa" id="evPrevia">${((previa && previa._fotos) || []).map(f => `<div class="foto-mini" data-ev-path="${esc(f.path)}"><img src="${esc(f.url || "")}" alt="Foto guardada"><button type="button" class="foto-quitar" data-ev-quitar aria-label="Quitar foto">✕</button></div>`).join("")}</div>
       <div class="foto-botones">
@@ -1319,7 +1327,7 @@ async function pintarHistorial(id){
 function abrirEntradaBitacora(a, previa){
   const pre = "nb_";
   const dlg = openDialog(previa ? "Editar entrada" : "Nueva entrada · " + primerNombre(a.nombre), `
-    <p class="muted" style="margin-top:0">${previa ? esc(fechaLarga(previa.fecha)) + " · por " + esc(previa.autor_nombre || "el equipo") : "Solo es obligatorio el dolor de llegada de las zonas malditas."}</p>
+    <p class="muted" style="margin-top:0">${previa ? esc(fechaLarga(previa.fecha)) + " · por " + esc(previa.autor_nombre || "el equipo") : "Si no marcas el dolor de llegada de una zona maldita, se guarda como 0. Las zonas malditas."}</p>
     ${previa ? "" : `<label for="nbDia">Día de la sesión</label>
     <input type="date" id="nbDia" value="${todayStr()}" max="${todayStr()}" min="${fechaISO(sumarDias(parseFecha(todayStr()), -60))}">
     <p class="mir-otro-dia" id="nbDiaTxt" hidden></p>`}
@@ -1340,10 +1348,9 @@ function abrirEntradaBitacora(a, previa){
     t.textContent = f === todayStr() ? "" : `Sesión del ${fechaLarga(f).toLowerCase()}. Se guarda con ese día y figura que se subió hoy.`;
   };
   btn.onclick = ()=> withBusy(btn, "Guardando…", async ()=>{
+    malditasEnCero(dlg.el, pre);
     const datos = leerCampos(dlg.el, pre);
     const msg = dlg.el.querySelector("#nbMsg");
-    const faltan = malditasSinMarcar(dlg.el, pre);
-    if(faltan.length){ showMsg(msg, "error", avisoMalditas(faltan)); return; }
     /* Día anterior: si ese día vino a una sesión que quedó sin bitácora, la entrada se une a esa sesión */
     const extra = {};
     if(!previa && diaElegido() !== todayStr()){

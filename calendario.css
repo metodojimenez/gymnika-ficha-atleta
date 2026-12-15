@@ -1730,3 +1730,6 @@ body:has(.instalar) .chat-fab{ display:none; }
 .eval-preguntas{display:grid;gap:10px;margin:12px 0}
 .eval-ya{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;border:1px solid #BFE0CB;background:#EAF6EE;color:#1F6B3F;font:inherit;font-weight:600;cursor:pointer}
 .eval-ya[hidden]{display:none}
+.eval-maldita{margin:14px 0;padding:12px 14px;border:1px solid #F1C9C4;border-radius:12px;background:#FDF3F1}
+.eval-maldita-fila{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0}
+.eval-maldita-ayuda{margin:0;font-size:.82rem}
