@@ -1079,7 +1079,7 @@ function abrirEvaluacion(a, previa){
     <p class="muted" style="margin-top:0">Sube una foto de la hoja de evaluación o llena sus valores aquí. Solo la ve el equipo.</p>
     <label for="evDia">Día de la evaluación</label>
     <input type="date" id="evDia" value="${esc((previa && previa.fecha) || todayStr())}" max="${todayStr()}">
-    <div class="eval-maldita"><p class="bit-fotos-tit">Zona maldita <span class="muted">· la zona principal de dolor (puede tener varias)</span></p>
+    <div class="eval-maldita"><p class="bit-fotos-tit">Zona maldita${a.categoria === "fortalecimiento" ? ` <span class="muted">(opcional en Performance)</span>` : `<span class="req" aria-hidden="true">*</span>`} <span class="muted">· la zona principal de dolor (puede tener varias)</span></p>
       <p class="eval-maldita-fila">${malditaChipHTML(a.id)} <button type="button" class="btn-outline sm" data-ficha-maldita="${esc(a.id)}">${malditasDe(a.id).length ? "Cambiar zonas malditas" : "+ Agregar zona maldita"}</button></p>
       <p class="muted eval-maldita-ayuda">Queda en su ficha: cada vez que llegue, el Mirador ya trae su zona maldita lista para marcar el dolor. Si un día no se marca, se guarda como 0.</p></div>
     <div class="bit-fotos-campo"><p class="bit-fotos-tit">Fotos de la evaluación</p>
@@ -1123,6 +1123,12 @@ function abrirEvaluacion(a, previa){
     const porSubir = nuevas.filter(Boolean);
     const quedan = ((previa && previa.fotos) || []).filter(p => !quitar.includes(p));
     if(fecha > todayStr()){ showMsg(msg, "error", "El día de la evaluación no puede ser futuro."); return; }
+    /* La zona maldita es obligatoria en la evaluación, salvo en Performance */
+    if(a.categoria !== "fortalecimiento" && !malditasDe(a.id).length){
+      showMsg(msg, "error", "Falta la zona maldita. Márcala con «+ Agregar zona maldita» antes de guardar la evaluación.");
+      dlg.el.querySelector(".eval-maldita").scrollIntoView({ block: "center", behavior: "smooth" });
+      return;
+    }
     if(!porSubir.length && !quedan.length && !notas && !Object.keys(valores).length){ showMsg(msg, "error", "Agrega una foto o escribe los valores de la evaluación."); return; }
     if(porSubir.length + quedan.length > 20){ showMsg(msg, "error", "Máximo 20 fotos por evaluación."); return; }
     let id = previa && previa.id;
