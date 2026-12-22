@@ -515,10 +515,13 @@ async function pintarSemana(main){
   const ahora = new Date();
   const perfil = (id)=> state.athleteList.find(a => a.id === id) || {};
 
-  const celda = (d, [, , desde, hasta])=>{
+  /* Dentro de cada bloque las fichas se alinean por hora: las de la 1 (13:00 o 13:15) quedan a la misma altura todos los días.
+     Cada bloque tiene una línea por hora del reloj en la que algún día hay clase; el día que no tiene clase a esa hora queda en blanco. */
+  const horasDe = ([, , desde, hasta])=> [...new Set(visibles.filter(h => minutos(h) >= desde && minutos(h) < hasta).map(h => Math.floor(minutos(h) / 60)))].sort((x, y) => x - y);
+  const celda = (d, hora, sinNada)=>{
     const iso = fechaISO(d);
-    const hs = visibles.filter(h => h.dia_semana === isoDow(d) && minutos(h) >= desde && minutos(h) < hasta).sort((x, y) => minutos(x) - minutos(y));
-    if(!hs.length) return `<td class="wk-cell vacia"></td>`;
+    const hs = visibles.filter(h => h.dia_semana === isoDow(d) && Math.floor(minutos(h) / 60) === hora).sort((x, y) => minutos(x) - minutos(y));
+    if(!hs.length) return `<td class="wk-cell ${sinNada ? "vacia" : "hueco"}"></td>`;
     return `<td class="wk-cell">${hs.map(h => {
       const rs = (res || []).filter(r => r.horario_id === h.id && r.fecha === iso);
       const conf = rs.filter(r => r.estado !== "espera");
@@ -544,7 +547,11 @@ async function pintarSemana(main){
           const iso = fechaISO(d);
           return `<th scope="col" class="${iso === hoyISO ? "hoy" : ""}"${iso === hoyISO ? ' aria-current="date"' : ""}><span class="wk-dia">${DIAS_SEMANA[isoDow(d)]}</span><span class="wk-num num">${d.getDate()}</span></th>`;
         }).join("")}</tr></thead>
-        <tbody>${bloques.map(b => `<tr><th scope="row" class="wk-hora wk-bloque">${b[0]}<small class="num">${b[1]}</small></th>${columnas.map(d => celda(d, b)).join("")}</tr>`).join("")}</tbody>
+        ${bloques.map(b => {
+          const hs = horasDe(b);
+          const sinNada = (d)=> !visibles.some(h => h.dia_semana === isoDow(d) && minutos(h) >= b[2] && minutos(h) < b[3]);
+          return `<tbody class="wk-bloque-grupo">${hs.map((hora, i) => `<tr>${i === 0 ? `<th scope="rowgroup" rowspan="${hs.length}" class="wk-hora wk-bloque">${b[0]}<small class="num">${b[1]}</small></th>` : ""}${columnas.map(d => celda(d, hora, sinNada(d))).join("")}</tr>`).join("")}</tbody>`;
+        }).join("")}
       </table>
     </div>
     <p class="muted wk-nota">Toca la hora para ver quiénes van${esMaster() ? " y agregar a varias personas de una vez" : ""}; toca un nombre para marcar asistencia, cancelar o abrir su ficha. Se actualiza solo cada 30 segundos.</p>`;
@@ -552,7 +559,7 @@ async function pintarSemana(main){
   const colHoy = body.querySelector("th.hoy");
   if(colHoy && window.matchMedia("(max-width: 1023px)").matches){
     const sc = body.querySelector(".wk-scroll");
-    sc.scrollLeft = Math.max(0, colHoy.offsetLeft - 64);
+    sc.scrollLeft = Math.max(0, colHoy.offsetLeft - sc.querySelector("thead .wk-hora").offsetWidth);
   }
   body.querySelectorAll("[data-res]").forEach(b => {
     b.onclick = ()=> abrirReservaCoach((res || []).find(r => r.id === b.dataset.res), horarios, main);

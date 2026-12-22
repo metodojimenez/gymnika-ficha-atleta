@@ -1739,3 +1739,13 @@ body:has(.instalar) .chat-fab{ display:none; }
 .wk-hh{ display:inline-block; font-family:var(--font-display); font-weight:800; font-size:14px; color:var(--ink); margin-right:2px; }
 .wk-slot.pasado .wk-hh{ color:var(--ink-soft); }
 @media (max-width:1023px){ .wk-grid .wk-hora.wk-bloque{ width:76px; font-size:12.5px; padding:8px 6px; } }
+/* Fichas alineadas por hora dentro de cada bloque */
+.wk-grid tbody.wk-bloque-grupo tr > td{ border-bottom:0; }
+.wk-grid tbody.wk-bloque-grupo tr:last-child > td, .wk-grid tbody.wk-bloque-grupo .wk-bloque{ border-bottom:1px solid var(--line); }
+.wk-grid tbody.wk-bloque-grupo:last-child tr:last-child > td, .wk-grid tbody.wk-bloque-grupo:last-child .wk-bloque{ border-bottom:0; }
+.wk-grid tbody.wk-bloque-grupo tr > td.wk-cell{ padding-top:3px; padding-bottom:3px; }
+.wk-grid tbody.wk-bloque-grupo tr:first-child > td.wk-cell{ padding-top:6px; }
+.wk-grid tbody.wk-bloque-grupo tr:last-child > td.wk-cell{ padding-bottom:6px; }
+.wk-cell.hueco{ background:transparent; }
+.wk-grid thead .wk-hora{ width:88px; }
+@media (max-width:1023px){ .wk-grid thead .wk-hora{ width:76px; } }
