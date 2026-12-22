@@ -505,15 +505,19 @@ async function pintarSemana(main){
   const conReserva = new Set((res || []).map(r => r.horario_id));
   const visibles = horarios.filter(h => h.activo || conReserva.has(h.id));
   const columnas = dias.filter(d => visibles.some(h => h.dia_semana === isoDow(d)));
-  const horas = [...new Set(visibles.map(h => horaCorta(h.hora)))].sort();
+  /* Bloques del día en vez de una fila por cada hora distinta: las horas de inicio cambian entre días (13:00 / 13:15…)
+     y una fila por hora dejaba la grilla llena de celdas vacías. La hora exacta va dentro de cada ficha. */
+  const minutos = (h)=>{ const [a, b] = String(h.hora).split(":"); return Number(a) * 60 + Number(b); };
+  const bloques = [["Mañana", "6 a 11", 0, 660], ["Mediodía", "11 a 15", 660, 900], ["Tarde", "15 a 21", 900, 1440]]
+    .filter(([, , a, z]) => visibles.some(h => minutos(h) >= a && minutos(h) < z));
   if(!activos.length){ body.innerHTML = emptyHTML(esMaster() ? "No hay horarios publicados. Agrégalos en Ajustes." : "No hay horarios publicados para tu área."); return; }
   const hoyISO = todayStr();
   const ahora = new Date();
   const perfil = (id)=> state.athleteList.find(a => a.id === id) || {};
 
-  const celda = (d, hora)=>{
+  const celda = (d, [, , desde, hasta])=>{
     const iso = fechaISO(d);
-    const hs = visibles.filter(h => h.dia_semana === isoDow(d) && horaCorta(h.hora) === hora);
+    const hs = visibles.filter(h => h.dia_semana === isoDow(d) && minutos(h) >= desde && minutos(h) < hasta).sort((x, y) => minutos(x) - minutos(y));
     if(!hs.length) return `<td class="wk-cell vacia"></td>`;
     return `<td class="wk-cell">${hs.map(h => {
       const rs = (res || []).filter(r => r.horario_id === h.id && r.fecha === iso);
@@ -522,7 +526,7 @@ async function pintarSemana(main){
       const pasado = inicioLocal(iso, h.hora) < ahora;
       return `
         <div class="wk-slot ${h.categoria === "terapia" ? "ter" : "fort"}${h.bloqueo ? " bloq" : ""}${pasado ? " pasado" : ""}">
-          <button type="button" class="wk-cap" data-slot="${esc(h.id)}|${iso}" aria-label="Abrir ${esc(h.bloqueo ? `${h.bloqueo} (bloqueado)` : CATEGORIAS[h.categoria].nombre)} del ${esc(fechaLarga(iso))} a las ${horaCorta(h.hora)}: ${conf.length} de ${h.aforo}${esMaster() ? (pasado ? ". Registrar quienes vinieron" : ". Agregar personas") : ""}"><span aria-hidden="true">${h.categoria === "terapia" ? "Ejercicios correctivos" : h.bloqueo ? `<span class="wk-bloq">🔒 ${esc(h.bloqueo)}</span>` : "Performance"} · <span class="num">${conf.length}/${h.aforo}</span>${llegaron ? ` · <span class="num">${llegaron}</span> ✓` : ""}</span>${esMaster() ? `<span class="wk-mas" aria-hidden="true">+</span>` : ""}</button>
+          <button type="button" class="wk-cap" data-slot="${esc(h.id)}|${iso}" aria-label="Abrir ${esc(h.bloqueo ? `${h.bloqueo} (bloqueado)` : CATEGORIAS[h.categoria].nombre)} del ${esc(fechaLarga(iso))} a las ${horaCorta(h.hora)}: ${conf.length} de ${h.aforo}${esMaster() ? (pasado ? ". Registrar quienes vinieron" : ". Agregar personas") : ""}"><span aria-hidden="true"><span class="wk-hh num">${horaCorta(h.hora)}</span> ${h.categoria === "terapia" ? "Ej. correctivos" : h.bloqueo ? `<span class="wk-bloq">🔒 ${esc(h.bloqueo)}</span>` : "Performance"} · <span class="num">${conf.length}/${h.aforo}</span>${llegaron ? ` · <span class="num">${llegaron}</span> ✓` : ""}</span>${esMaster() ? `<span class="wk-mas" aria-hidden="true">+</span>` : ""}</button>
           ${rs.length ? `<ul class="wk-people">${rs.map(r => {
             const p = perfil(r.user_id);
             const tono = h.categoria === "terapia" ? `r-${(state.riesgo || {})[r.user_id] || "sin"}` : "fort";
@@ -540,7 +544,7 @@ async function pintarSemana(main){
           const iso = fechaISO(d);
           return `<th scope="col" class="${iso === hoyISO ? "hoy" : ""}"${iso === hoyISO ? ' aria-current="date"' : ""}><span class="wk-dia">${DIAS_SEMANA[isoDow(d)]}</span><span class="wk-num num">${d.getDate()}</span></th>`;
         }).join("")}</tr></thead>
-        <tbody>${horas.map(hora => `<tr><th scope="row" class="wk-hora num">${hora}</th>${columnas.map(d => celda(d, hora)).join("")}</tr>`).join("")}</tbody>
+        <tbody>${bloques.map(b => `<tr><th scope="row" class="wk-hora wk-bloque">${b[0]}<small class="num">${b[1]}</small></th>${columnas.map(d => celda(d, b)).join("")}</tr>`).join("")}</tbody>
       </table>
     </div>
     <p class="muted wk-nota">Toca la hora para ver quiénes van${esMaster() ? " y agregar a varias personas de una vez" : ""}; toca un nombre para marcar asistencia, cancelar o abrir su ficha. Se actualiza solo cada 30 segundos.</p>`;
