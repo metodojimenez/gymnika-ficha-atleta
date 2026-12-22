@@ -6,10 +6,11 @@
 
 /* Preguntas de la bitácora (dic 2026): hallazgos clave, cómo llegó y pendientes.
    «Hallazgos clave» se guarda en la columna que_ocurrio; las entradas anteriores a HALLAZGOS_DESDE la muestran como «¿Qué ocurrió?».
-   «¿Qué hizo hoy?» y «¿Hizo sus estiramientos?» ya no se preguntan, pero se siguen viendo en las entradas antiguas. */
+   La segunda pregunta es «¿Qué hizo? (resumen)» (columna que_hizo) desde el 22 dic 2026; antes era «¿Cómo llegó?» (como_llego), que se sigue viendo en las entradas que la tienen.
+   «¿Hizo sus estiramientos?» ya no se pregunta, pero se sigue viendo en las entradas antiguas. */
 const BIT_CAMPOS = [
   ["que_ocurrio", "Hallazgos clave"],
-  ["como_llego", "¿Cómo llegó?"],
+  ["que_hizo", "¿Qué hizo? (resumen)"],
   ["pendiente", "Pendientes"]
 ];
 const HALLAZGOS_DESDE = "2026-12-03";
@@ -19,7 +20,7 @@ function camposEntrada(b){
   const f = [];
   if(b.que_ocurrio) f.push([esHallazgo(b) ? "Hallazgos clave" : "¿Qué ocurrió?", b.que_ocurrio]);
   if(b.como_llego) f.push(["¿Cómo llegó?", b.como_llego]);
-  if(b.que_hizo) f.push(["¿Qué hizo?", b.que_hizo]);
+  if(b.que_hizo) f.push(["¿Qué hizo? (resumen)", b.que_hizo]);
   if(b.estiramientos === true || b.estiramientos === false) f.push(["¿Hizo sus estiramientos?", b.estiramientos ? "Sí" : "No"]);
   if(b.pendiente) f.push(["Pendientes", b.pendiente]);
   return f;
@@ -137,7 +138,7 @@ function camposBitacoraHTML(pre, d = {}, atletaId = null){
       <div class="zona-botones"><button type="button" class="btn-outline sm" data-zona-cuerpo>Marcar en el cuerpo</button>
       <button type="button" class="btn-outline sm zona-add" data-zona-add>+ Agregar zona</button></div></fieldset>
     ${t("que_ocurrio", "Hallazgos clave", "Lo importante que descubriste hoy. Queda en sus descubrimientos clave.")}
-    ${t("como_llego", "¿Cómo llegó?")}
+    ${t("que_hizo", "¿Qué hizo? (resumen)")}
     ${t("pendiente", "Pendientes", "Qué queda para la próxima sesión.")}
     <fieldset class="bit-zonas" data-lista="salida"><legend>¿Con cuánto dolor se va?</legend>
       <div class="zonas-lista">${zonas.map((z, k) => zonaSalidaHTML(pre, k, z)).join("")}</div></fieldset>
@@ -464,7 +465,7 @@ function seriesDolor(entradas, malditas){
       if(!hayValor(z.inicio) && !Object.keys(picos).length) return;
       const s = serie(z.zona, false);
       if(hayValor(z.inicio)) s.pts.set(b.fecha, { v: Number(z.inicio), sesion: true, salida: hayValor(z.salida) ? Number(z.salida) : null, nota: z.nota || "", notaSalida: z.nota_salida || "",
-        autor: b.autor_nombre || "", comoLlego: b.como_llego || "", hallazgo: b.que_ocurrio || "", pendiente: b.pendiente || "", enCurso: !!b._enCurso });
+        autor: b.autor_nombre || "", comoLlego: b.como_llego || "", queHizo: b.que_hizo || "", hallazgo: b.que_ocurrio || "", pendiente: b.pendiente || "", enCurso: !!b._enCurso });
       Object.entries(picos).forEach(([off, v]) => {
         const dia = fechaISO(sumarDias(parseFecha(b.fecha), -Number(off)));
         if(!(s.pts.get(dia) || {}).sesion) s.pts.set(dia, { v, sesion: false, anotado: b.fecha });
@@ -514,7 +515,7 @@ function graficaDolorHTML(series, desde, hasta, opt = {}){
   const resumen = (s, p)=> `<p class="gd-tip-zona"><i style="background:${s.color}"></i>${esc(s.nombre)}${s.maldita ? ` <span class="gd-maldita">zona maldita</span>` : ""}</p>
     <p class="gd-tip-fecha">${esc(mayuscula(fechaLarga(p.dia)))}${p.dia.slice(0, 4) !== todayStr().slice(0, 4) ? " " + p.dia.slice(0, 4) : ""} · ${p.sesion ? (p.enCurso ? "sesión de ahora" : "día de sesión") : "día sin sesión"}</p>
     <p class="gd-tip-valor"><span class="dolor-pill b-${nivelDolor(p.v)}">${p.implicito ? "Sin especificar · se toma como" : p.sesion ? "Llegó con" : "Pico del día"} <strong>${p.v}</strong> · ${esc(rangoDolor(p.v).toLowerCase())}</span>${p.sesion && p.salida !== null ? ` <span aria-hidden="true">→</span> <span class="dolor-pill b-${nivelDolor(p.salida)}">Se fue con <strong>${p.salida}</strong></span>` : ""}</p>
-    ${p.sesion ? fila("Al llegar", p.nota) + fila("Al irse", p.notaSalida) + fila("Cómo llegó", p.comoLlego) + fila("Hallazgos clave", p.hallazgo) + fila("Pendientes", p.pendiente) + (p.autor ? `<p class="gd-tip-autor">Bitácora de ${esc(primerNombre(p.autor))}</p>` : "")
+    ${p.sesion ? fila("Al llegar", p.nota) + fila("Al irse", p.notaSalida) + fila("Cómo llegó", p.comoLlego) + fila("Qué hizo", p.queHizo) + fila("Hallazgos clave", p.hallazgo) + fila("Pendientes", p.pendiente) + (p.autor ? `<p class="gd-tip-autor">Bitácora de ${esc(primerNombre(p.autor))}</p>` : "")
       : `<p class="gd-tip-autor">Anotado como pico del dolor en la sesión del ${esc(fmtFecha(p.anotado))}</p>`}`;
   const svg = `<svg class="gd-svg" viewBox="0 0 ${W} ${H}" style="min-width:${dias <= 10 ? 0 : W}px" role="img" aria-label="${esc(opt.titulo || "Gráfica del dolor")}">
     ${[0, 2, 4, 6, 8, 10].map(v => `<line class="gd-grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="gd-eje" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
@@ -565,7 +566,7 @@ document.addEventListener("keydown", (e)=>{ if(e.key === "Escape") document.quer
 /* Vista rápida del Mirador: la última semana, con lo ya guardado y lo que se está marcando en la tarjeta */
 function vistaDolorHTML(atletaId, dia, actual){
   const entradas = (miradorUI.hist[atletaId] || []).slice();
-  if(actual && actual.zonas) entradas.push({ fecha: dia, zonas: actual.zonas, como_llego: actual.como_llego, que_ocurrio: actual.que_ocurrio, pendiente: actual.pendiente, _enCurso: true });
+  if(actual && actual.zonas) entradas.push({ fecha: dia, zonas: actual.zonas, que_hizo: actual.que_hizo, que_ocurrio: actual.que_ocurrio, pendiente: actual.pendiente, _enCurso: true });
   const desde = fechaISO(sumarDias(parseFecha(dia), -7));
   return `<p class="mir-dolor-tit">Vista rápida del dolor <span class="muted">· última semana</span></p>
     ${graficaDolorHTML(seriesDolor(entradas, malditasDe(atletaId)), desde, dia, { alto: 160, titulo: "Dolor de la última semana", vacio: "Sin dolores marcados en la última semana. Usa «Pico del dolor» para anotar los días entre sesiones." })}`;
